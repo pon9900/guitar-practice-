@@ -1,0 +1,108 @@
+# ที่มาของโน้ตเพลง (Credits)
+
+เพลงคลาสสิกในแอปเป็นงานที่หมดลิขสิทธิ์แล้ว ไฟล์โน้ตต้นฉบับมาจาก [Mutopia Project](https://www.mutopiaproject.org) แล้วแปลงเป็นรูปแบบของแอป (ตำแหน่งนิ้วเลือกอัตโนมัติ เพลงที่มีคำว่า "ทำนอง" ดึงเฉพาะเส้นทำนองมาเรียบเรียงสำหรับกีตาร์) ไฟล์ที่ได้จากต้นฉบับ CC BY-SA ใช้สัญญาอนุญาตเดียวกัน
+
+| เพลง | ผู้แต่ง | ผู้ทำโน้ต (Mutopia) | สัญญาอนุญาต |
+|---|---|---|---|
+| Gymnopédie No.1 (ทำนอง) | E. Satie | Evin Robertson | Public Domain |
+| Canon in D (ทำนอง) | J. Pachelbel | Anonymous | CC BY |
+| Ave verum corpus (ทำนอง) | W. A. Mozart | Klaus Rettinghaus | Creative Commons Attribution 4.0 |
+| Menuet in F K.2 (ทำนอง) | W. A. Mozart | Nicolas Morant | Public Domain |
+| Brahms' Lullaby (ทำนอง) | J. Brahms | Diego Guillen | Public Domain |
+| Melodie Op.68 No.1 (ทำนอง) | R. Schumann | Philippe Hézaine | CC BY-SA |
+| Sonata K.331 – ธีม (ทำนอง) | W. A. Mozart | Stelios Samelis | Public Domain |
+| 25 Progressive Studies, No. 8 | Fernando Sor | Hajo Dezelski | CC BY-SA |
+| Gnossienne No.1 (ทำนอง) | E. Satie | Knute Snortum | Creative Commons Attribution-ShareAlike 4.0 |
+| Old French Song (ทำนอง) | P. I. Tchaikovsky | David McNamara | Public Domain |
+| 25 Leçons Progressives, no 1 | Fernando Sor | Fabrice De Volder | CC BY-SA |
+| 25 Leçons Progressives, no 2 | Fernando Sor | Fabrice De Volder | CC BY-SA |
+| Air on the G String (ทำนอง) | J. S. Bach | Mike Blackstock | Public Domain |
+| Andantino No. 2 | Fernando Sor | Louie van Bommel | CC BY-SA |
+| Rondo alla Turca (ทำนอง) | W. A. Mozart | Rune Zedeler and Chris Sawer | Public Domain |
+| 25 Progressive Studies, No. 10 | Fernando Sor | Hajo Dezelski | CC BY-SA |
+| 25 Progressive Studies, No. 9 | Fernando Sor | Hajo Dezelski | CC BY-SA |
+| Waltz Op.39 No.15 (ทำนอง) | J. Brahms | Brian D. Rude | Public Domain |
+| 25 Progressive Studies, No. 11 | Fernando Sor | Hajo Dezelski | CC BY-SA |
+| 25 Leçons Progressives, no 5 | Fernando Sor | Fabrice De Volder | CC BY-SA |
+| The Entertainer (ทำนอง) | S. Joplin | Chris Sawer | Public Domain |
+| 25 Progressive Studies, No. 6 | Fernando Sor | Hajo Dezelski | CC BY-SA |
+| Waltz, op. 241, no 1 | Ferdinando Carulli | Louie van Bommel | Creative Commons Attribution 4.0 |
+| No. 14: Etude | Fernando Sor | Jakob Bagterp | Public Domain |
+| Landler | Fernando Sor | Louie van Bommel | CC BY |
+| Menuett, fra det 17de Aarhundrede | Napoléon Coste | Louie van Bommel | CC BY |
+| 18 Progressive Lessons, No. 1 | Mauro Giuliani | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Adelita | Francisco Tárrega | Stewart Holmes | CC BY-SA |
+| Opus 50 No. 1 | Mauro Giuliani | Stephen Rhen | CC BY |
+| 25 Leçons Progressives, no 3 | Fernando Sor | Fabrice De Volder | CC BY-SA |
+| Waltz, op. 241, no. 4 | Ferdinando Carulli | Louie van Bommel | Creative Commons Attribution 4.0 |
+| Eine kleine Nachtmusik (ทำนอง) | W. A. Mozart | Mike Blackstock | Public Domain |
+| Tempo di Valse | Ferdinando Carulli | Louie van Bommel | Creative Commons Attribution 4.0 |
+| Allegretto, op. 44, no. 2 | Fernando Sor | Louie van Bommel | CC BY |
+| Für Elise (ทำนอง) | L. v. Beethoven | Stelios Samelis | Public Domain |
+| Gavotte, fra. det 17de Aarhundrede | Napoléon Coste | Louie van Bommel | CC BY |
+| Etude 3 | Matteo Carcassi | Jeff Covey | Public Domain |
+| Etude 8 | Matteo Carcassi | Jeff Covey | Public Domain |
+| Moderato | Johann Kaspar Mertz | Louie van Bommel | CC BY |
+| Cantabile | Johann Kaspar Mertz | Louie van Bommel | CC BY |
+| Allegretto | Matteo Carcassi | Louie van Bommel | CC BY |
+| Moonlight Sonata (ทำนอง) | L. v. Beethoven | Jeffrey Olson | Public Domain |
+| Étude 3 | Mauro Giuliani | Laurent Ducos | CC BY-SA |
+| Les Favorites, No. 4 | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| 25 Progressive Studies, No. 12 | Fernando Sor | Hajo Dezelski | CC BY-SA |
+| Two Minor Preludes from Méthode complète pour Guitare (ตอนที่ 1) | Matteo Carcassi | Jeffrey Olson | Public Domain |
+| Op. 35, Study No. 17 | Fernando Sor | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Les Favorites, No. 6 | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Pavan 2 | Luis Milán | jeff covey <jeff.covey@pobox.com> | Public Domain |
+| Andantino | Johann Kaspar Mertz | Louie van Bommel | CC BY |
+| Andante (Studies in Style, no. 3) | Johann Kaspar Mertz | Louie van Bommel | CC BY |
+| Six Petites Pièces, No. 4 (ตอนที่ 2) | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Six Petites Pièces, No. 3 (ตอนที่ 2) | Fernando Sor | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| In the Hall of the Mountain King (ทำนอง) | E. Grieg | Coyau | Public Domain |
+| 24 Studies for the Guitar, No. 8 | Mauro Giuliani | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Two Minor Preludes from Méthode complète pour Guitare (ตอนที่ 2) | Matteo Carcassi | Jeffrey Olson | Public Domain |
+| Op. 35, Study No. 22 | Fernando Sor | Glen Larsen | CC BY-SA |
+| 16 Studies for the Guitar: No. 14 | Mauro Giuliani | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Andantino, Andante, op. 241, no. 5 | Ferdinando Carulli | Louie van Bommel | Creative Commons Attribution 4.0 |
+| Claro de Luna (Beethoven's Moonlight Sonata) | Francisco Tárrega | Jeffrey Olson | Public Domain |
+| Tempo di Valse | Ferdinando Carulli | Louie van Bommel | Creative Commons Attribution 4.0 |
+| Andante grazioso | Ferdinando Carulli | Louie van Bommel | Creative Commons Attribution 4.0 |
+| Les Favorites, No. 10 | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Allegretto | Matteo Carcassi | Louie van Bommel | CC BY |
+| Andantino | Fernando Sor | Glen Larsen | Creative Commons Attribution-ShareAlike 3.0 |
+| 18 Progressive Lessons, No. 8 | Mauro Giuliani | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Les Favorites, No. 3 | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| 12 Etudes, No. 1 | Fernando Sor | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Etude in A minor | Johann Kaspar Mertz | Emre Akbas | Public Domain |
+| 18 Progressive Lessons, No. 4 | Mauro Giuliani | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Allegro | Napoléon Coste | Louie van Bommel | CC BY |
+| Les Favorites, No. 7 | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| 25 Studies: No. 23 | Matteo Carcassi | Glen Larsen | Creative Commons Attribution-ShareAlike 3.0 |
+| Preludio | Gaspar Sanz | Stan Sanderson | Public Domain |
+| Andantino | Johann Kaspar Mertz | Louie van Bommel | CC BY |
+| Romance (Spanish Romance) | ไม่ทราบผู้แต่ง | jeff covey | CC BY-SA |
+| Minuet in G (BWV Anh. 114) | J. S. Bach (Petzold) | Emre Akbas | Public Domain |
+| Six Caprices, No. 3 | Matteo Carcassi | Glen Larsen | Creative Commons Attribution-ShareAlike 3.0 |
+| Poco Allegro | Ferdinando Carulli | Louie van Bommel | Creative Commons Attribution 4.0 |
+| 16 Studies for the Guitar: No. 7 | Mauro Giuliani | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Opus 50 No. 31 | Mauro Giuliani | Stephen Rhen | CC BY |
+| Sonata facile K.545 (ทำนอง) | W. A. Mozart | Alejandro Sierra | CC BY-SA |
+| Six Petites Pièces, No. 5 | Fernando Sor | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| 8 Petites Pièces for Guitar, No. 7 | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| 12 Etudes, No. 6 | Fernando Sor | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Divertissements pour la guitare, n°2 Waltz | Fernando Sor | Mark Van den Borre | Creative Commons Attribution-ShareAlike 4.0 |
+| Six Petites Pièces, No. 5 (ตอนที่ 2) | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Six Petites Pièces, No. 5 (ตอนที่ 1) | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| 25 Studies: No. 16 | Matteo Carcassi | Glen Larsen | CC BY-SA |
+| Etude 1 | Matteo Carcassi | Jeff Covey | Public Domain |
+| 25 Studies: No. 18 | Matteo Carcassi | Glen Larsen | CC BY-SA |
+| Divertissements pour la guitare, n°3 Allegretto | Fernando Sor | Mark Van den Borre | Creative Commons Attribution-ShareAlike 4.0 |
+| Capricho Árabe | Francisco Tárrega | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Six Variations for Guitar (ตอนที่ 2) | Mauro Giuliani | Glen Larsen | CC BY-SA |
+| Op. 35, Study No. 7 | Fernando Sor | Glen Larsen | CC BY-SA |
+| 25 Studies: No. 22 | Matteo Carcassi | Glen Larsen | Creative Commons Attribution-ShareAlike 3.0 |
+| 8 Petites Pièces for Guitar, No. 4 | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Etude 7 | Matteo Carcassi | Jeff Covey | Public Domain |
+| Six Petites Pièces, No. 6 | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
+| Recuerdos de la Alhambra | Francisco Tárrega | Stewart Holmes |  |
+
+แบบฝึกหัดสเกล เพนทาโทนิก คอร์ด และอาร์เปจจิโอ สร้างขึ้นใหม่สำหรับแอปนี้

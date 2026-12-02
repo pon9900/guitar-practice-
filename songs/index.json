@@ -1,0 +1,1154 @@
+[
+{
+"file": "01-open-strings.musicxml",
+"title": "สายเปล่า: ดีดทีละสาย",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "x",
+"tuning": null
+},
+{
+"file": "02-c-major-scale.musicxml",
+"title": "บันไดเสียง C เมเจอร์ (ตำแหน่งที่ 1)",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "x",
+"tuning": null
+},
+{
+"file": "03-ode-to-joy.musicxml",
+"title": "Ode to Joy",
+"composer": "L. v. Beethoven",
+"level": 1,
+"kind": "x",
+"tuning": null
+},
+{
+"file": "m/m010.json",
+"title": "Gymnopédie No.1 (ทำนอง)",
+"composer": "E. Satie",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "m/m009.json",
+"title": "Canon in D (ทำนอง)",
+"composer": "J. Pachelbel",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "m/m017.json",
+"title": "Ave verum corpus (ทำนอง)",
+"composer": "W. A. Mozart",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "m/m005.json",
+"title": "Menuet in F K.2 (ทำนอง)",
+"composer": "W. A. Mozart",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "m/m011.json",
+"title": "Brahms' Lullaby (ทำนอง)",
+"composer": "J. Brahms",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "m/m015.json",
+"title": "Melodie Op.68 No.1 (ทำนอง)",
+"composer": "R. Schumann",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "m/m002.json",
+"title": "Sonata K.331 – ธีม (ทำนอง)",
+"composer": "W. A. Mozart",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "g/g001.json",
+"title": "25 Progressive Studies, No. 8",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "m/m018.json",
+"title": "Gnossienne No.1 (ทำนอง)",
+"composer": "E. Satie",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "m/m014.json",
+"title": "Old French Song (ทำนอง)",
+"composer": "P. I. Tchaikovsky",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "g/g002.json",
+"title": "25 Leçons Progressives, no 1",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g003.json",
+"title": "25 Leçons Progressives, no 2",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "m/m008.json",
+"title": "Air on the G String (ทำนอง)",
+"composer": "J. S. Bach",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "g/g004.json",
+"title": "Andantino No. 2",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "m/m001.json",
+"title": "Rondo alla Turca (ทำนอง)",
+"composer": "W. A. Mozart",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "g/g005.json",
+"title": "25 Progressive Studies, No. 10",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g006.json",
+"title": "25 Progressive Studies, No. 9",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "m/m016.json",
+"title": "Waltz Op.39 No.15 (ทำนอง)",
+"composer": "J. Brahms",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "g/g007.json",
+"title": "25 Progressive Studies, No. 11",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g008.json",
+"title": "25 Leçons Progressives, no 5",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "m/m013.json",
+"title": "The Entertainer (ทำนอง)",
+"composer": "S. Joplin",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "g/g009.json",
+"title": "25 Progressive Studies, No. 6",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g010.json",
+"title": "Waltz, op. 241, no 1",
+"composer": "Ferdinando Carulli",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g011.json",
+"title": "No. 14: Etude",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g012.json",
+"title": "Landler",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g013.json",
+"title": "Menuett, fra det 17de Aarhundrede",
+"composer": "Napoléon Coste",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g014.json",
+"title": "18 Progressive Lessons, No. 1",
+"composer": "Mauro Giuliani",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g015.json",
+"title": "Adelita",
+"composer": "Francisco Tárrega",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g016.json",
+"title": "Opus 50 No. 1",
+"composer": "Mauro Giuliani",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g017.json",
+"title": "25 Leçons Progressives, no 3",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g018.json",
+"title": "Waltz, op. 241, no. 4",
+"composer": "Ferdinando Carulli",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "m/m003.json",
+"title": "Eine kleine Nachtmusik (ทำนอง)",
+"composer": "W. A. Mozart",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "g/g019.json",
+"title": "Tempo di Valse",
+"composer": "Ferdinando Carulli",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g020.json",
+"title": "Allegretto, op. 44, no. 2",
+"composer": "Fernando Sor",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "m/m006.json",
+"title": "Für Elise (ทำนอง)",
+"composer": "L. v. Beethoven",
+"level": 1,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "g/g021.json",
+"title": "Gavotte, fra. det 17de Aarhundrede",
+"composer": "Napoléon Coste",
+"level": 1,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "04-greensleeves.musicxml",
+"title": "Greensleeves",
+"composer": "เพลงพื้นบ้านอังกฤษ",
+"level": 2,
+"kind": "x",
+"tuning": null
+},
+{
+"file": "05-arpeggio-pima.musicxml",
+"title": "อาร์เปจจิโอ p-i-m-a (Am–Dm–E)",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "x",
+"tuning": null
+},
+{
+"file": "g/g022.json",
+"title": "Etude 3",
+"composer": "Matteo Carcassi",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g023.json",
+"title": "Etude 8",
+"composer": "Matteo Carcassi",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g024.json",
+"title": "Moderato",
+"composer": "Johann Kaspar Mertz",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g025.json",
+"title": "Cantabile",
+"composer": "Johann Kaspar Mertz",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g026.json",
+"title": "Allegretto",
+"composer": "Matteo Carcassi",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "m/m007.json",
+"title": "Moonlight Sonata (ทำนอง)",
+"composer": "L. v. Beethoven",
+"level": 2,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "g/g027.json",
+"title": "Étude 3",
+"composer": "Mauro Giuliani",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g029.json",
+"title": "Les Favorites, No. 4",
+"composer": "Dionisio Aguado",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g028.json",
+"title": "25 Progressive Studies, No. 12",
+"composer": "Fernando Sor",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g030.json",
+"title": "Two Minor Preludes from Méthode complète pour Guitare (ตอนที่ 1)",
+"composer": "Matteo Carcassi",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g031.json",
+"title": "Op. 35, Study No. 17",
+"composer": "Fernando Sor",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g033.json",
+"title": "Les Favorites, No. 6",
+"composer": "Dionisio Aguado",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g032.json",
+"title": "Pavan 2",
+"composer": "Luis Milán",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g035.json",
+"title": "Andantino",
+"composer": "Johann Kaspar Mertz",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g034.json",
+"title": "Andante (Studies in Style, no. 3)",
+"composer": "Johann Kaspar Mertz",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g036.json",
+"title": "Six Petites Pièces, No. 4 (ตอนที่ 2)",
+"composer": "Dionisio Aguado",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g037.json",
+"title": "Six Petites Pièces, No. 3 (ตอนที่ 2)",
+"composer": "Fernando Sor",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "m/m012.json",
+"title": "In the Hall of the Mountain King (ทำนอง)",
+"composer": "E. Grieg",
+"level": 2,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "g/g038.json",
+"title": "24 Studies for the Guitar, No. 8",
+"composer": "Mauro Giuliani",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g039.json",
+"title": "Two Minor Preludes from Méthode complète pour Guitare (ตอนที่ 2)",
+"composer": "Matteo Carcassi",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g058.json",
+"title": "Op. 35, Study No. 22",
+"composer": "Fernando Sor",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g040.json",
+"title": "16 Studies for the Guitar: No. 14",
+"composer": "Mauro Giuliani",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g041.json",
+"title": "Andantino, Andante, op. 241, no. 5",
+"composer": "Ferdinando Carulli",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g050.json",
+"title": "Claro de Luna (Beethoven's Moonlight Sonata)",
+"composer": "Francisco Tárrega",
+"level": 2,
+"kind": "g",
+"tuning": "D"
+},
+{
+"file": "g/g042.json",
+"title": "Tempo di Valse",
+"composer": "Ferdinando Carulli",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g043.json",
+"title": "Andante grazioso",
+"composer": "Ferdinando Carulli",
+"level": 2,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g045.json",
+"title": "Les Favorites, No. 10",
+"composer": "Dionisio Aguado",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g044.json",
+"title": "Allegretto",
+"composer": "Matteo Carcassi",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g046.json",
+"title": "Andantino",
+"composer": "Fernando Sor",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g047.json",
+"title": "18 Progressive Lessons, No. 8",
+"composer": "Mauro Giuliani",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g048.json",
+"title": "Les Favorites, No. 3",
+"composer": "Dionisio Aguado",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g049.json",
+"title": "12 Etudes, No. 1",
+"composer": "Fernando Sor",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g051.json",
+"title": "Etude in A minor",
+"composer": "Johann Kaspar Mertz",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g052.json",
+"title": "18 Progressive Lessons, No. 4",
+"composer": "Mauro Giuliani",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g053.json",
+"title": "Allegro",
+"composer": "Napoléon Coste",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g054.json",
+"title": "Les Favorites, No. 7",
+"composer": "Dionisio Aguado",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g057.json",
+"title": "25 Studies: No. 23",
+"composer": "Matteo Carcassi",
+"level": 3,
+"kind": "g",
+"tuning": "D"
+},
+{
+"file": "g/g055.json",
+"title": "Preludio",
+"composer": "Gaspar Sanz",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g056.json",
+"title": "Andantino",
+"composer": "Johann Kaspar Mertz",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/x02.json",
+"title": "Romance (Spanish Romance)",
+"composer": "ไม่ทราบผู้แต่ง",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/x01.json",
+"title": "Minuet in G (BWV Anh. 114)",
+"composer": "J. S. Bach (Petzold)",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g059.json",
+"title": "Six Caprices, No. 3",
+"composer": "Matteo Carcassi",
+"level": 3,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g060.json",
+"title": "Poco Allegro",
+"composer": "Ferdinando Carulli",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g061.json",
+"title": "16 Studies for the Guitar: No. 7",
+"composer": "Mauro Giuliani",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g062.json",
+"title": "Opus 50 No. 31",
+"composer": "Mauro Giuliani",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "m/m004.json",
+"title": "Sonata facile K.545 (ทำนอง)",
+"composer": "W. A. Mozart",
+"level": 4,
+"kind": "m",
+"tuning": null
+},
+{
+"file": "g/g063.json",
+"title": "Six Petites Pièces, No. 5",
+"composer": "Fernando Sor",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g064.json",
+"title": "8 Petites Pièces for Guitar, No. 7",
+"composer": "Dionisio Aguado",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g065.json",
+"title": "12 Etudes, No. 6",
+"composer": "Fernando Sor",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g066.json",
+"title": "Divertissements pour la guitare, n°2 Waltz",
+"composer": "Fernando Sor",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g067.json",
+"title": "Six Petites Pièces, No. 5 (ตอนที่ 2)",
+"composer": "Dionisio Aguado",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g068.json",
+"title": "Six Petites Pièces, No. 5 (ตอนที่ 1)",
+"composer": "Dionisio Aguado",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g069.json",
+"title": "25 Studies: No. 16",
+"composer": "Matteo Carcassi",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g070.json",
+"title": "Etude 1",
+"composer": "Matteo Carcassi",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g071.json",
+"title": "25 Studies: No. 18",
+"composer": "Matteo Carcassi",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g073.json",
+"title": "Divertissements pour la guitare, n°3 Allegretto",
+"composer": "Fernando Sor",
+"level": 4,
+"kind": "g",
+"tuning": "D"
+},
+{
+"file": "g/g076.json",
+"title": "Capricho Árabe",
+"composer": "Francisco Tárrega",
+"level": 4,
+"kind": "g",
+"tuning": "D"
+},
+{
+"file": "g/g072.json",
+"title": "Six Variations for Guitar (ตอนที่ 2)",
+"composer": "Mauro Giuliani",
+"level": 4,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g074.json",
+"title": "Op. 35, Study No. 7",
+"composer": "Fernando Sor",
+"level": 5,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g075.json",
+"title": "25 Studies: No. 22",
+"composer": "Matteo Carcassi",
+"level": 5,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g077.json",
+"title": "8 Petites Pièces for Guitar, No. 4",
+"composer": "Dionisio Aguado",
+"level": 5,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g078.json",
+"title": "Etude 7",
+"composer": "Matteo Carcassi",
+"level": 5,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g079.json",
+"title": "Six Petites Pièces, No. 6",
+"composer": "Dionisio Aguado",
+"level": 5,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "g/g080.json",
+"title": "Recuerdos de la Alhambra",
+"composer": "Francisco Tárrega",
+"level": 5,
+"kind": "g",
+"tuning": null
+},
+{
+"file": "e/scale-C-major.json",
+"title": "สเกล C เมเจอร์ (ตำแหน่งที่ 1)",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-G-major.json",
+"title": "สเกล G เมเจอร์ (ตำแหน่งที่ 1)",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-D-major.json",
+"title": "สเกล D เมเจอร์ (ตำแหน่งที่ 1)",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-A-major.json",
+"title": "สเกล A เมเจอร์ (ตำแหน่งที่ 1)",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-E-major.json",
+"title": "สเกล E เมเจอร์ (ตำแหน่งที่ 1)",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-F-major.json",
+"title": "สเกล F เมเจอร์ (ตำแหน่งที่ 1)",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-A-minor.json",
+"title": "สเกล A เนเชอรัลไมเนอร์",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-E-minor.json",
+"title": "สเกล E เนเชอรัลไมเนอร์",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-D-minor.json",
+"title": "สเกล D เนเชอรัลไมเนอร์",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-A-harmonic.json",
+"title": "สเกล A ฮาร์โมนิกไมเนอร์",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-G-major-pos2.json",
+"title": "สเกล G เมเจอร์ 2 ช่วงเสียง (ตำแหน่ง 2)",
+"composer": "แบบฝึกหัด",
+"level": 3,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-A-minor-pos5.json",
+"title": "สเกล A ไมเนอร์ 2 ช่วงเสียง (ตำแหน่ง 5)",
+"composer": "แบบฝึกหัด",
+"level": 3,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/scale-C-major-pos7.json",
+"title": "สเกล C เมเจอร์ 2 ช่วงเสียง (ตำแหน่ง 7)",
+"composer": "แบบฝึกหัด",
+"level": 4,
+"kind": "scale",
+"tuning": null
+},
+{
+"file": "e/penta-Em-open.json",
+"title": "เพนทาโทนิก E ไมเนอร์ (สายเปล่า)",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "penta",
+"tuning": null
+},
+{
+"file": "e/penta-Am-box1.json",
+"title": "เพนทาโทนิก A ไมเนอร์ – กล่องที่ 1",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "penta",
+"tuning": null
+},
+{
+"file": "e/penta-Am-box2.json",
+"title": "เพนทาโทนิก A ไมเนอร์ – กล่องที่ 2",
+"composer": "แบบฝึกหัด",
+"level": 3,
+"kind": "penta",
+"tuning": null
+},
+{
+"file": "e/penta-Am-box3.json",
+"title": "เพนทาโทนิก A ไมเนอร์ – กล่องที่ 3",
+"composer": "แบบฝึกหัด",
+"level": 3,
+"kind": "penta",
+"tuning": null
+},
+{
+"file": "e/penta-Am-box4.json",
+"title": "เพนทาโทนิก A ไมเนอร์ – กล่องที่ 4",
+"composer": "แบบฝึกหัด",
+"level": 3,
+"kind": "penta",
+"tuning": null
+},
+{
+"file": "e/penta-Am-box5.json",
+"title": "เพนทาโทนิก A ไมเนอร์ – กล่องที่ 5",
+"composer": "แบบฝึกหัด",
+"level": 3,
+"kind": "penta",
+"tuning": null
+},
+{
+"file": "e/penta-Ablues-box1.json",
+"title": "บลูส์สเกล A (กล่องที่ 1)",
+"composer": "แบบฝึกหัด",
+"level": 3,
+"kind": "penta",
+"tuning": null
+},
+{
+"file": "e/penta-C-major.json",
+"title": "เพนทาโทนิก C เมเจอร์",
+"composer": "แบบฝึกหัด",
+"level": 3,
+"kind": "penta",
+"tuning": null
+},
+{
+"file": "e/penta-G-major-open.json",
+"title": "เพนทาโทนิก G เมเจอร์ (สายเปล่า)",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "penta",
+"tuning": null
+},
+{
+"file": "e/chord-Em-Am.json",
+"title": "คอร์ด Em ↔ Am",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "chord",
+"tuning": null
+},
+{
+"file": "e/chord-C-G.json",
+"title": "คอร์ด C ↔ G",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "chord",
+"tuning": null
+},
+{
+"file": "e/chord-D-A.json",
+"title": "คอร์ด D ↔ A",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "chord",
+"tuning": null
+},
+{
+"file": "e/chord-E-Am-Dm.json",
+"title": "คอร์ด Am – Dm – E",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "chord",
+"tuning": null
+},
+{
+"file": "e/chord-C-Am-F-G.json",
+"title": "คอร์ด C – Am – F – G",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "chord",
+"tuning": null
+},
+{
+"file": "e/chord-G-D-Em-C.json",
+"title": "คอร์ด G – D – Em – C",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "chord",
+"tuning": null
+},
+{
+"file": "e/chord-andalusian.json",
+"title": "คอร์ดอันดาลูเซีย Am – G – F – E",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "chord",
+"tuning": null
+},
+{
+"file": "e/chord-dom7.json",
+"title": "คอร์ดโดมินันต์ 7: E7 – A7 – D7 – G7",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "chord",
+"tuning": null
+},
+{
+"file": "e/chord-blues-E.json",
+"title": "บลูส์ 12 ห้อง ในคีย์ E",
+"composer": "แบบฝึกหัด",
+"level": 3,
+"kind": "chord",
+"tuning": null
+},
+{
+"file": "e/chord-Dm-A7.json",
+"title": "คอร์ด Dm ↔ A7 ↔ Fmaj7",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "chord",
+"tuning": null
+},
+{
+"file": "e/arp-pimi.json",
+"title": "อาร์เปจจิโอ p-i-m-i (Am – E7)",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "arp",
+"tuning": null
+},
+{
+"file": "e/arp-pima.json",
+"title": "อาร์เปจจิโอ p-i-m-a-m-i (C – G7)",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "arp",
+"tuning": null
+},
+{
+"file": "e/arp-pami.json",
+"title": "อาร์เปจจิโอ p-a-m-i (Am – Dm – E)",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "arp",
+"tuning": null
+},
+{
+"file": "e/arp-p-im-a.json",
+"title": "อาร์เปจจิโอ แบบ Giuliani (G – D7)",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "arp",
+"tuning": null
+},
+{
+"file": "e/arp-block.json",
+"title": "ดีดพร้อมกัน p+ima (Am – E – Am – Dm)",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "arp",
+"tuning": null
+},
+{
+"file": "e/drill-1234.json",
+"title": "ฝึกนิ้วซ้าย 1-2-3-4 (โครมาติก)",
+"composer": "แบบฝึกหัด",
+"level": 1,
+"kind": "arp",
+"tuning": null
+},
+{
+"file": "e/drill-1234-shift.json",
+"title": "ฝึกนิ้วซ้าย 1-2-3-4 เลื่อนตำแหน่ง",
+"composer": "แบบฝึกหัด",
+"level": 2,
+"kind": "arp",
+"tuning": null
+}
+]

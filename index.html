@@ -2,6 +2,8 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>ฝึกกีตาร์</title>
 <meta name="theme-color" content="#1b1210">
@@ -10,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ฝึกกีตาร์">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <style>
 /* VOICE: warm practice room at night, calm and encouraging
    IDEA: the guitar itself — rosewood back, spruce top, six coloured nylon strings
@@ -26,6 +28,7 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overscroll-behavior:none}
 body{font:16px/1.5 -apple-system,BlinkMacSystemFont,"Sukhumvit Set","Thonburi","Noto Sans Thai",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
 button,select,input{font:inherit;color:inherit}
@@ -56,6 +59,14 @@ h2{font-size:20px;margin:0}
 .song .x{margin-left:auto;flex:none;width:44px;height:44px;border-radius:12px;color:var(--dim);font-size:22px}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--panel2);color:var(--spruce);margin-left:4px}
 .hint{color:var(--dim);font-size:13px;line-height:1.5}
+.libbar{display:flex;align-items:center;gap:10px;margin:14px 0 8px}
+.libbar input{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 14px;font-size:16px;color:var(--ink);-webkit-user-select:text;user-select:text}
+.lv{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:4px;scrollbar-width:none}
+.lv button{flex:none;min-height:40px;padding:0 12px;border-radius:99px;background:var(--panel);color:var(--mute);font-size:14px;font-weight:600}
+.lv button span{opacity:.6;font-weight:400}
+.lv button.on{background:var(--spruce);color:#2a1a0c}
+.lvh{margin:16px 2px 8px;color:var(--spruce)!important;font-weight:600}
+.tune-note{display:none;margin:0 0 8px;padding:8px 12px;border-radius:12px;background:#3a2a14;color:var(--spruce);font-size:14px}
 /* song view */
 .top{display:flex;align-items:center;gap:6px;margin:-4px -6px 8px}
 .top .back{width:44px;height:44px;border-radius:12px;font-size:26px;color:var(--spruce)}
@@ -135,7 +146,76 @@ input[type=range]{width:100%;height:32px;accent-color:var(--spruce)}
 .sheet .opts button{display:block;width:100%;text-align:left;min-height:52px;padding:10px 14px;border-radius:12px;background:var(--panel2);margin-bottom:8px}
 .toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:12px;font-size:14px;z-index:40;display:none;max-width:90vw;text-align:center}
 .toast.on{display:block}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---- game-like polish ---- */
+.view.on{animation:vin .32s cubic-bezier(.2,.8,.2,1)}
+#v-song.on{animation:vslide .34s cubic-bezier(.2,.8,.2,1)}
+@keyframes vin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes vslide{from{opacity:.3;transform:translateX(40px)}to{opacity:1;transform:none}}
+.song,.excard{animation:cin .38s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(min(var(--i,0),14) * 28ms)}
+@keyframes cin{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.song:active,.excard:active,.continue:active{transform:scale(.97);transition:transform .08s}
+.hero{display:grid;grid-template-columns:92px 1fr;gap:14px;align-items:center;background:linear-gradient(135deg,#3a2418,#24160f);border-radius:22px;padding:14px;margin:6px 0 12px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,#efc77e33,transparent 70%)}
+.ring{width:92px;height:92px;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:#ffffff14;stroke-width:9}
+.ring-fg{fill:none;stroke:var(--spruce);stroke-width:9;stroke-linecap:round;stroke-dasharray:207.3;stroke-dashoffset:207.3;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+.ring-txt{position:absolute;left:14px;top:14px;width:92px;height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.ring-txt b{font-size:28px}.ring-txt span{font-size:11px;color:var(--mute)}
+.hero-top{display:flex;justify-content:space-between;align-items:center}
+.streak{display:inline-flex;align-items:center;gap:4px;color:#ffb347;font-size:14px}
+.streak svg{width:20px;height:20px}.streak b{font-size:20px}
+.streak.hot svg{animation:flame 1.2s ease-in-out infinite}
+@keyframes flame{50%{transform:scale(1.15) rotate(-4deg)}}
+.stars-total{color:var(--spruce);font-weight:700}
+.lvl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;margin:8px 0}
+.lvl #h-lv{font-weight:800;color:var(--spruce)}
+.lvl .bar{height:8px;border-radius:99px;background:#ffffff14;overflow:hidden}
+.lvl .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#efc77e,#ffb347);border-radius:99px;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.lvl .hint{grid-column:2;font-size:11px}
+.week{display:flex;gap:5px;align-items:flex-end;height:30px}
+.week i{flex:1;border-radius:4px;background:#ffffff14;min-height:4px;position:relative}
+.week i.on{background:#efc77e99}.week i.today{background:var(--spruce)}
+.week i span{position:absolute;bottom:-14px;left:0;right:0;text-align:center;font-size:9px;color:var(--dim);font-style:normal}
+.continue{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel);border-radius:16px;padding:10px 14px;margin:10px 0 12px;min-height:60px}
+.cont-ic{width:40px;height:40px;border-radius:50%;background:var(--spruce);color:#2a1a0c;display:grid;place-items:center;flex:none}
+.cont-ic svg{width:20px;height:20px}
+.tabs2{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--panel);border-radius:14px;padding:4px;margin-bottom:12px}
+.tabs2 button{position:relative;z-index:1;min-height:44px;font-weight:700;color:var(--mute);transition:color .25s}
+.tabs2 button.on{color:#2a1a0c}
+.tabs2 .pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:var(--spruce);transition:transform .32s cubic-bezier(.3,1.3,.5,1)}
+.tabs2.r .pill{transform:translateX(100%)}
+.pane{display:none}.pane.on{display:block;animation:vin .3s ease}
+.excard{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel);border-radius:16px;padding:12px 14px;margin-bottom:10px;min-height:68px}
+.excard .ic,.song .ic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:13px}
+.k-scale{background:#1f3a4a;color:#5ec8ff}.k-penta{background:#2f2147;color:#c792ff}.k-chord{background:#1f3a27;color:#6fdc8c}.k-arp{background:#46301a;color:#ffb347}.k-x{background:#3a3014;color:#ffe066}
+.sr{margin-left:auto;flex:none;text-align:right;line-height:1.1}
+.sr .st{color:var(--spruce);letter-spacing:1px;font-size:15px}.sr .st i{color:#ffffff22;font-style:normal}
+.sr .pc{font-size:11px;color:var(--dim)}
+.s-desc{color:var(--mute);font-size:14px;margin:-2px 2px 10px}
+.s-desc:empty{display:none}
+.fbcard{display:none;background:var(--panel);border-radius:16px;padding:10px 12px 6px;margin-top:10px}
+.fbcard.on{display:block;animation:vin .3s ease}
+.fbhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.fbhead b{font-size:22px;color:var(--spruce)}
+.fbwrap{position:relative;height:150px}.fbwrap canvas{position:absolute;inset:0;width:100%;height:100%}
+.tabwrap.ok{box-shadow:0 0 0 2px #6fdc8c,0 0 24px #6fdc8c66;transition:box-shadow .1s}
+.tabwrap{transition:box-shadow .5s}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+.combo.pop{animation:pop .25s ease}
+@keyframes pop{40%{transform:scale(1.35)}}
+.stars .s{display:inline-block;animation:starin .5s cubic-bezier(.3,1.6,.5,1) backwards}
+@keyframes starin{from{transform:scale(0) rotate(-90deg);opacity:0}}
+.xpchip{display:inline-block;margin-top:6px;padding:4px 12px;border-radius:99px;background:#efc77e22;color:var(--spruce);font-weight:700;animation:starin .5s .9s backwards}
+.lvup{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:60;background:linear-gradient(135deg,#efc77e,#ffb347);color:#2a1a0c;border-radius:24px;padding:18px 28px;text-align:center;font-weight:800;box-shadow:0 20px 60px #0008;animation:lvup 2.4s cubic-bezier(.2,.8,.2,1) forwards}
+.lvup b{display:block;font-size:40px;line-height:1}
+@keyframes lvup{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}20%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%)}}
+nav.tabs button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+nav.tabs button.on svg{transform:translateY(-2px) scale(1.12)}
+.btn,.round,.chips button,.lv button,.seg button{transition:transform .08s,background .2s,color .2s}
+.round:active,.chips button:active,.lv button:active,.seg button:active{transform:scale(.94)}
+.round.pri{box-shadow:0 6px 20px #efc77e44}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -143,21 +223,42 @@ input[type=range]{width:100%;height:32px;accent-color:var(--spruce)}
 <main>
   <!-- LIBRARY -->
   <section class="view on" id="v-songs">
-    <h1>ฝึกกีตาร์คลาสสิก</h1>
-    <p class="sub">เลือกเพลงเพื่อดูแท็บ ฟังตัวอย่าง ฝึกแบบรอดีดถูก หรือเล่นเกม</p>
-    <div class="row" style="margin-bottom:14px">
-      <label class="btn pri" for="file" style="flex:1">＋ นำเข้าเพลง MusicXML</label>
-      <input id="file" type="file" hidden>
+    <div class="hero" id="hero">
+      <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33" class="ring-bg"/><circle cx="40" cy="40" r="33" class="ring-fg" id="ring-fg"/></svg>
+      <div class="ring-txt"><b id="h-min">0</b><span id="h-goal">/15 นาที</span></div>
+      <div class="hero-r">
+        <div class="hero-top"><span class="streak" id="h-streak"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4-3 5-3 9a3 3 0 0 0 6 0c0-1-.4-2-1-3 3 1 5 4 5 7a7 7 0 0 1-14 0c0-6 7-8 7-13z"/></svg><b>0</b> วัน</span><span class="stars-total" id="h-stars">★ 0</span></div>
+        <div class="lvl"><span id="h-lv">Lv 1</span><div class="bar"><i id="h-bar"></i></div><span class="hint" id="h-xp">0 XP</span></div>
+        <div class="week" id="h-week"></div>
+      </div>
     </div>
-    <div id="mine"></div>
-    <div id="builtin"></div>
-    <p class="hint">รองรับไฟล์ .musicxml .mxl .xml — ส่งออกได้จากโปรแกรม MuseScore (File → Export → MusicXML) ถ้าในไฟล์มีหลายแนว แอปจะให้เลือกแนวกีตาร์</p>
+    <button class="continue" id="cont" hidden><span class="cont-ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span><span class="hint">เล่นต่อ</span><br><b id="cont-t"></b></span></button>
+    <div class="tabs2" id="tabs2"><i class="pill"></i><button data-p="ex" class="on">แบบฝึกหัด</button><button data-p="songs">เพลง</button></div>
+    <div class="pane on" id="pane-ex">
+      <div class="lv" id="cat"></div>
+      <div id="exlist"></div>
+    </div>
+    <div class="pane" id="pane-songs">
+      <div class="row" style="margin:4px 0 2px">
+        <label class="btn pri" for="file" style="flex:1">＋ นำเข้าเพลง MusicXML</label>
+        <input id="file" type="file" hidden>
+      </div>
+      <div id="mine"></div>
+      <div class="libbar"><input id="q" type="search" placeholder="ค้นหาเพลงหรือผู้แต่ง" autocomplete="off"><span class="hint" id="lib-count"></span></div>
+      <div class="lv" id="lv"></div>
+      <div id="builtin"></div>
+      <p class="hint">รองรับไฟล์ .musicxml .mxl .xml — ส่งออกได้จากโปรแกรม MuseScore (File → Export → MusicXML) ถ้าในไฟล์มีหลายแนว แอปจะให้เลือกแนวกีตาร์</p>
+      <p class="hint">เพลงในแอปเป็นงานที่หมดลิขสิทธิ์แล้ว โน้ตมาจาก Mutopia Project (mutopiaproject.org) ใช้ตามสัญญาอนุญาต Public Domain / Creative Commons ของแต่ละเพลง ดูชื่อผู้ทำโน้ตได้ที่ปุ่ม ⋯ ในหน้าเพลง แอปเลือกตำแหน่งนิ้วให้อัตโนมัติ</p>
+    </div>
   </section>
 
   <!-- SONG -->
   <section class="view" id="v-song">
     <div class="top"><button class="back" id="back" aria-label="กลับ">‹</button><div class="ttl"><b id="s-title"></b><span id="s-comp"></span></div><button class="back" id="s-more" aria-label="ตั้งค่าเพลง">⋯</button></div>
+    <p class="tune-note" id="s-tune">เพลงนี้ตั้งสาย 6 เป็น D (Drop D) — ใช้หน้าจูนเสียง เลือก Drop D</p>
+    <p class="s-desc" id="s-desc"></p>
     <div class="tabwrap" id="tabwrap"><canvas id="tab"></canvas></div>
+    <div class="fbcard" id="fbcard"><div class="fbhead"><b id="fb-name"></b><span class="hint" id="fb-next"></span></div><div class="fbwrap"><canvas id="fb"></canvas></div></div>
     <div class="status"><span id="s-pos">ห้อง 1</span><span id="s-bpm"></span></div>
     <div class="seg" id="mode">
       <button data-m="listen" class="on">ฟังตาม</button>
@@ -210,6 +311,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--spruce)}
         <button class="btn big pri" id="t-go" style="flex:1">เริ่มจูน</button>
       </div>
       <div class="card" style="width:100%;max-width:420px;margin-top:12px">
+        <div class="opt"><span>การตั้งสาย</span><div class="chips"><button id="t-std" class="on">ปกติ</button><button id="t-dd">Drop D</button></div></div>
         <div class="opt"><span>โหมดเลือกสาย</span><div class="chips"><button id="t-auto" class="on">อัตโนมัติ</button></div></div>
         <div class="opt"><span>A4 อ้างอิง</span><div class="step"><button id="a4m">−</button><output id="a4">440</output><button id="a4p">+</button></div></div>
       </div>
@@ -252,1281 +354,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--spruce)}
 
 <div class="sheet" id="sheet"><div class="box" id="sheet-box"></div></div>
 <div class="toast" id="toast"></div>
-<script type="module">
-{
-const SONG_INDEX = [{"file": "01-open-strings.musicxml", "title": "สายเปล่า: ดีดทีละสาย", "composer": "แบบฝึกหัด", "level": "เริ่มต้น"}, {"file": "02-c-major-scale.musicxml", "title": "บันไดเสียง C เมเจอร์ (ตำแหน่งที่ 1)", "composer": "แบบฝึกหัด", "level": "เริ่มต้น"}, {"file": "03-ode-to-joy.musicxml", "title": "Ode to Joy", "composer": "L. v. Beethoven", "level": "เริ่มต้น"}, {"file": "04-greensleeves.musicxml", "title": "Greensleeves", "composer": "เพลงพื้นบ้านอังกฤษ", "level": "ปานกลาง"}, {"file": "05-arpeggio-pima.musicxml", "title": "อาร์เปจจิโอ p-i-m-a (Am–Dm–E)", "composer": "แบบฝึกหัด", "level": "ปานกลาง"}];
-const SONG_FILES = {"01-open-strings.musicxml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n<score-partwise version=\"4.0\">\n<work><work-title>สายเปล่า: ดีดทีละสาย</work-title></work>\n<identification><creator type=\"composer\">แบบฝึกหัด</creator></identification>\n<part-list><score-part id=\"P1\"><part-name>Classical Guitar</part-name></score-part></part-list>\n<part id=\"P1\">\n<measure number=\"1\">\n<attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef><transpose><diatonic>0</diatonic><chromatic>0</chromatic><octave-change>-1</octave-change></transpose></attributes><direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>60</per-minute></metronome></direction-type><sound tempo=\"60\"/></direction>\n<note><pitch><step>E</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>6</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>6</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>6</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>6</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"2\">\n<note><pitch><step>A</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"3\">\n<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"4\">\n<note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"5\">\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"6\">\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"7\">\n<note><pitch><step>E</step><octave>3</octave></pitch><duration>16</duration><voice>1</voice><type>whole</type><notations><technical><string>6</string><fret>0</fret></technical></notations></note>\n<note><chord/><pitch><step>A</step><octave>3</octave></pitch><duration>16</duration><voice>1</voice><type>whole</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>\n<note><chord/><pitch><step>D</step><octave>4</octave></pitch><duration>16</duration><voice>1</voice><type>whole</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>\n<note><chord/><pitch><step>G</step><octave>4</octave></pitch><duration>16</duration><voice>1</voice><type>whole</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>\n<note><chord/><pitch><step>B</step><octave>4</octave></pitch><duration>16</duration><voice>1</voice><type>whole</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n<note><chord/><pitch><step>E</step><octave>5</octave></pitch><duration>16</duration><voice>1</voice><type>whole</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n</measure>\n</part></score-partwise>", "02-c-major-scale.musicxml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n<score-partwise version=\"4.0\">\n<work><work-title>บันไดเสียง C เมเจอร์ (ตำแหน่งที่ 1)</work-title></work>\n<identification><creator type=\"composer\">แบบฝึกหัด</creator></identification>\n<part-list><score-part id=\"P1\"><part-name>Classical Guitar</part-name></score-part></part-list>\n<part id=\"P1\">\n<measure number=\"1\">\n<attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef><transpose><diatonic>0</diatonic><chromatic>0</chromatic><octave-change>-1</octave-change></transpose></attributes><direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>70</per-minute></metronome></direction-type><sound tempo=\"70\"/></direction>\n<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>5</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>3</fret></technical></notations></note>\n</measure>\n<measure number=\"2\">\n<note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n</measure>\n<measure number=\"3\">\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>3</fret></technical></notations></note>\n</measure>\n<measure number=\"4\">\n<note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>5</string><fret>3</fret></technical></notations></note>\n</measure>\n</part></score-partwise>", "03-ode-to-joy.musicxml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n<score-partwise version=\"4.0\">\n<work><work-title>Ode to Joy</work-title></work>\n<identification><creator type=\"composer\">L. v. Beethoven</creator></identification>\n<part-list><score-part id=\"P1\"><part-name>Classical Guitar</part-name></score-part></part-list>\n<part id=\"P1\">\n<measure number=\"1\">\n<attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef><transpose><diatonic>0</diatonic><chromatic>0</chromatic><octave-change>-1</octave-change></transpose></attributes><direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>80</per-minute></metronome></direction-type><sound tempo=\"80\"/></direction>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>F</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>G</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>3</fret></technical></notations></note>\n</measure>\n<measure number=\"2\">\n<note><pitch><step>G</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>F</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n</measure>\n<measure number=\"3\">\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"4\">\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n</measure>\n<measure number=\"5\">\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>F</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>G</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>3</fret></technical></notations></note>\n</measure>\n<measure number=\"6\">\n<note><pitch><step>G</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>F</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n</measure>\n<measure number=\"7\">\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"8\">\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n</measure>\n</part></score-partwise>", "04-greensleeves.musicxml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n<score-partwise version=\"4.0\">\n<work><work-title>Greensleeves</work-title></work>\n<identification><creator type=\"composer\">เพลงพื้นบ้านอังกฤษ</creator></identification>\n<part-list><score-part id=\"P1\"><part-name>Classical Guitar</part-name></score-part></part-list>\n<part id=\"P1\">\n<measure number=\"1\">\n<attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef><transpose><diatonic>0</diatonic><chromatic>0</chromatic><octave-change>-1</octave-change></transpose></attributes><direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>90</per-minute></metronome></direction-type><sound tempo=\"90\"/></direction>\n<note><rest/><duration>8</duration><voice>1</voice><type>half</type></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n</measure>\n<measure number=\"2\">\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n</measure>\n<measure number=\"3\">\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>F</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>1</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"4\">\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"5\">\n<note><pitch><step>G</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><notations><technical><string>3</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"6\">\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n</measure>\n<measure number=\"7\">\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n</measure>\n<measure number=\"8\">\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>1</fret></technical></notations></note>\n</measure>\n<measure number=\"9\">\n<note><pitch><step>E</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>4</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n</measure>\n<measure number=\"10\">\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n</measure>\n<measure number=\"11\">\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>F</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>1</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"12\">\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"13\">\n<note><pitch><step>G</step><octave>4</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><notations><technical><string>3</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n</measure>\n<measure number=\"14\">\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n</measure>\n<measure number=\"15\">\n<note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>6</duration><voice>1</voice><type>quarter</type><dot/><notations><technical><string>3</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>4</string><fret>4</fret></technical></notations></note>\n<note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>quarter</type><notations><technical><string>3</string><fret>1</fret></technical></notations></note>\n</measure>\n<measure number=\"16\">\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>12</duration><voice>1</voice><type>half</type><dot/><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n</measure>\n</part></score-partwise>", "05-arpeggio-pima.musicxml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n<score-partwise version=\"4.0\">\n<work><work-title>อาร์เปจจิโอ p-i-m-a (Am–Dm–E)</work-title></work>\n<identification><creator type=\"composer\">แบบฝึกหัด</creator></identification>\n<part-list><score-part id=\"P1\"><part-name>Classical Guitar</part-name></score-part></part-list>\n<part id=\"P1\">\n<measure number=\"1\">\n<attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef><transpose><diatonic>0</diatonic><chromatic>0</chromatic><octave-change>-1</octave-change></transpose></attributes><direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>60</per-minute></metronome></direction-type><sound tempo=\"60\"/></direction>\n<note><pitch><step>A</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n</measure>\n<measure number=\"2\">\n<note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>4</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>F</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>1</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>3</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n</measure>\n<measure number=\"3\">\n<note><pitch><step>E</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>6</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>1</fret></technical></notations></note>\n</measure>\n<measure number=\"4\">\n<note><pitch><step>A</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>E</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n</measure>\n<measure number=\"5\">\n<note><pitch><step>A</step><octave>3</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>5</string><fret>0</fret></technical></notations></note>\n<note><chord/><pitch><step>A</step><octave>4</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>3</string><fret>2</fret></technical></notations></note>\n<note><chord/><pitch><step>C</step><octave>5</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>2</string><fret>1</fret></technical></notations></note>\n<note><chord/><pitch><step>E</step><octave>5</octave></pitch><duration>8</duration><voice>1</voice><type>half</type><notations><technical><string>1</string><fret>0</fret></technical></notations></note>\n<note><rest/><duration>8</duration><voice>1</voice><type>half</type></note>\n</measure>\n</part></score-partwise>"};
-// music.js — MusicXML parsing, .mxl unzip, guitar fingering, note helpers
-const OPEN = [64, 59, 55, 50, 45, 40]; // string 1..6 (index 0..5), MIDI
-const MAX_FRET = 15;
-const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-
-const noteName = (m) => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
-const midiToFreq = (m, a4 = 440) => a4 * Math.pow(2, (m - 69) / 12);
-const freqToMidi = (f, a4 = 440) => 69 + 12 * Math.log2(f / a4);
-
-// ---------- .mxl (zip) ----------
-async function unzipMxl(buf) {
-  const u8 = new Uint8Array(buf);
-  const dv = new DataView(buf);
-  let eocd = -1;
-  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
-    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  }
-  if (eocd < 0) throw new Error('ไฟล์ .mxl เสียหาย (ไม่พบโครงสร้าง zip)');
-  const count = dv.getUint16(eocd + 10, true);
-  let p = dv.getUint32(eocd + 16, true);
-  const entries = {};
-  const dec = new TextDecoder();
-  for (let k = 0; k < count; k++) {
-    if (dv.getUint32(p, true) !== 0x02014b50) break;
-    const method = dv.getUint16(p + 10, true);
-    const csize = dv.getUint32(p + 20, true);
-    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
-    const off = dv.getUint32(p + 42, true);
-    const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
-    entries[name] = { method, csize, off };
-    p += 46 + nlen + xlen + clen;
-  }
-  const read = async (name) => {
-    const e = entries[name];
-    if (!e) return null;
-    const lnl = dv.getUint16(e.off + 26, true), lxl = dv.getUint16(e.off + 28, true);
-    const data = u8.subarray(e.off + 30 + lnl + lxl, e.off + 30 + lnl + lxl + e.csize);
-    if (e.method === 0) return dec.decode(data);
-    if (e.method !== 8) throw new Error('รูปแบบการบีบอัดไม่รองรับ');
-    if (typeof DecompressionStream === 'undefined') throw new Error('เครื่องนี้เปิด .mxl ไม่ได้ ลองใช้ไฟล์ .musicxml แทน');
-    const ds = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    return await new Response(ds).text();
-  };
-  let root = null;
-  const container = await read('META-INF/container.xml');
-  if (container) {
-    const m = container.match(/full-path\s*=\s*"([^"]+)"/);
-    if (m) root = m[1];
-  }
-  if (!root || !entries[root]) root = Object.keys(entries).find((n) => !n.startsWith('META-INF') && /\.(xml|musicxml)$/i.test(n));
-  if (!root) throw new Error('ไม่พบโน้ตในไฟล์ .mxl');
-  return await read(root);
-}
-
-async function readScoreFile(file) {
-  const buf = await file.arrayBuffer();
-  const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
-  if (head[0] === 0x50 && head[1] === 0x4b) return unzipMxl(buf);
-  let text = new TextDecoder('utf-8').decode(buf);
-  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
-  if (!/<score-partwise|<score-timewise/.test(text.slice(0, 5000))) {
-    // UTF-16 files
-    const t16 = new TextDecoder('utf-16').decode(buf);
-    if (/<score-partwise|<score-timewise/.test(t16.slice(0, 5000))) return t16;
-    throw new Error('ไฟล์นี้ไม่ใช่ MusicXML');
-  }
-  return text;
-}
-
-// ---------- MusicXML ----------
-const kids = (el, name) => Array.from(el.children).filter((c) => c.localName === name);
-const kid = (el, name) => Array.from(el.children).find((c) => c.localName === name) || null;
-const txt = (el, name) => { const k = el && kid(el, name); return k ? k.textContent.trim() : null; };
-const num = (el, name, d = null) => { const t = txt(el, name); const v = t == null ? NaN : parseFloat(t); return isNaN(v) ? d : v; };
-
-function readScoreInfo(xmlText) {
-  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length) throw new Error('อ่านไฟล์ไม่ได้ (XML ไม่ถูกต้อง)');
-  const root = doc.documentElement;
-  if (root.localName === 'score-timewise') throw new Error('ไฟล์แบบ timewise ยังไม่รองรับ ลอง export ใหม่จาก MuseScore');
-  if (root.localName !== 'score-partwise') throw new Error('ไฟล์นี้ไม่ใช่ MusicXML');
-  const work = kid(root, 'work');
-  const credit = Array.from(root.getElementsByTagName('credit-words')).map((c) => c.textContent.trim()).find(Boolean);
-  const title = (work && txt(work, 'work-title')) || txt(root, 'movement-title') || credit || 'ไม่มีชื่อเพลง';
-  let composer = '';
-  const ident = kid(root, 'identification');
-  if (ident) { const c = kids(ident, 'creator').find((x) => x.getAttribute('type') === 'composer') || kid(ident, 'creator'); if (c) composer = c.textContent.trim(); }
-  const names = {};
-  const pl = kid(root, 'part-list');
-  if (pl) for (const sp of kids(pl, 'score-part')) names[sp.getAttribute('id')] = txt(sp, 'part-name') || sp.getAttribute('id');
-  const parts = kids(root, 'part').map((p, i) => ({
-    index: i, id: p.getAttribute('id'), name: names[p.getAttribute('id')] || `Part ${i + 1}`,
-    noteCount: Array.from(p.getElementsByTagName('note')).filter((n) => kid(n, 'pitch')).length,
-  }));
-  if (!parts.length) throw new Error('ไม่พบแนวเพลงในไฟล์');
-  let best = parts.find((p) => /guit|gtr|กีตาร์|chitarra|gitarre|guitare/i.test(p.name) && p.noteCount) || parts.find((p) => p.noteCount) || parts[0];
-  return { doc, title, composer, parts, defaultPart: best.index };
-}
-
-function parseEndingNums(s) {
-  return (s || '').split(/[,\s]+/).map((x) => parseInt(x, 10)).filter((x) => !isNaN(x));
-}
-
-// returns { title, composer, bpm, beats, beatType, measures:[{n,t,len}], notes:[{t,dur,midi,string,fret,m}], dropped, octaveShift }
-function parseScore(xmlText, { part = null, octave = 'auto' } = {}) {
-  const info = readScoreInfo(xmlText);
-  const pIdx = part == null ? info.defaultPart : part;
-  const partEl = kids(info.doc.documentElement, 'part')[pIdx];
-  if (!partEl) throw new Error('ไม่พบแนวที่เลือก');
-
-  let divisions = 1, transpose = null, clefOct = 0, beats = 4, beatType = 4, bpm = null;
-  let endingCur = null;
-  const M = [];
-  for (const mEl of kids(partEl, 'measure')) {
-    const m = { n: mEl.getAttribute('number') || String(M.length + 1), notes: [], len: 0, fwd: false, back: false, times: 2, ending: null, implicit: mEl.getAttribute('implicit') === 'yes' };
-    let pos = 0, maxPos = 0, lastStart = 0;
-    for (const c of mEl.children) {
-      const tag = c.localName;
-      if (tag === 'attributes') {
-        divisions = num(c, 'divisions', divisions);
-        const tr = kid(c, 'transpose');
-        if (tr) transpose = (num(tr, 'chromatic', 0) || 0) + 12 * (num(tr, 'octave-change', 0) || 0);
-        const clef = kid(c, 'clef');
-        if (clef && (!clef.getAttribute('number') || clef.getAttribute('number') === '1')) clefOct = num(clef, 'clef-octave-change', 0) || 0;
-        const time = kid(c, 'time');
-        if (time && txt(time, 'beats') && !M.some((x) => x.timeSet)) { beats = parseInt(txt(time, 'beats'), 10) || 4; beatType = num(time, 'beat-type', 4); m.timeSet = true; }
-      } else if (tag === 'direction' || tag === 'sound') {
-        const snd = tag === 'sound' ? c : kid(c, 'sound');
-        if (bpm == null && snd && snd.getAttribute('tempo')) bpm = parseFloat(snd.getAttribute('tempo'));
-        if (bpm == null && tag === 'direction') {
-          const met = c.getElementsByTagName('metronome')[0];
-          if (met) {
-            const pm = parseFloat(txt(met, 'per-minute'));
-            const unit = txt(met, 'beat-unit');
-            const f = { whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25 }[unit] || 1;
-            if (!isNaN(pm)) bpm = pm * f * (kid(met, 'beat-unit-dot') ? 1.5 : 1);
-          }
-        }
-      } else if (tag === 'backup') {
-        pos -= num(c, 'duration', 0) / divisions;
-      } else if (tag === 'forward') {
-        pos += num(c, 'duration', 0) / divisions; maxPos = Math.max(maxPos, pos);
-      } else if (tag === 'note') {
-        if (kid(c, 'grace') || kid(c, 'cue')) continue;
-        const dur = num(c, 'duration', 0) / divisions;
-        const isChord = !!kid(c, 'chord');
-        const start = isChord ? lastStart : pos;
-        if (!isChord) { lastStart = pos; pos += dur; maxPos = Math.max(maxPos, pos); }
-        const pitch = kid(c, 'pitch');
-        if (!pitch || kid(c, 'rest')) continue;
-        const step = STEP[txt(pitch, 'step')];
-        if (step == null) continue;
-        const midi = (num(pitch, 'octave', 4) + 1) * 12 + step + (num(pitch, 'alter', 0) || 0);
-        const ties = kids(c, 'tie').map((t) => t.getAttribute('type'));
-        const tied = Array.from(c.getElementsByTagName('tied')).map((t) => t.getAttribute('type'));
-        let string = null, fret = null;
-        const tech = c.getElementsByTagName('technical')[0];
-        if (tech && txt(tech, 'string') && txt(tech, 'fret') != null) { string = parseInt(txt(tech, 'string'), 10); fret = parseInt(txt(tech, 'fret'), 10); }
-        m.notes.push({ start, dur, midi: Math.round(midi), tieStart: ties.includes('start') || tied.includes('start'), tieStop: ties.includes('stop') || tied.includes('stop'), string, fret });
-      } else if (tag === 'barline') {
-        const rep = kid(c, 'repeat');
-        if (rep) {
-          if (rep.getAttribute('direction') === 'forward') m.fwd = true;
-          if (rep.getAttribute('direction') === 'backward') { m.back = true; m.times = parseInt(rep.getAttribute('times') || '2', 10) || 2; }
-        }
-        const end = kid(c, 'ending');
-        if (end) {
-          const type = end.getAttribute('type');
-          if (type === 'start') { endingCur = parseEndingNums(end.getAttribute('number')); m.ending = endingCur; }
-          else { m.ending = m.ending || endingCur || parseEndingNums(end.getAttribute('number')); endingCur = null; }
-        }
-      }
-    }
-    if (!m.ending && endingCur) m.ending = endingCur;
-    const nominal = beats * 4 / beatType;
-    m.len = m.implicit ? (maxPos || nominal) : Math.max(maxPos, nominal);
-    if (maxPos > 0 && maxPos < nominal - 1e-6 && M.length === 0) m.len = maxPos; // pickup without implicit flag
-    M.push(m);
-  }
-
-  // ---- unroll repeats ----
-  const order = [];
-  let i = 0, fwd = 0, passNo = 1, guard = 0;
-  const backDone = new Map();
-  while (i < M.length && guard++ < 20000) {
-    const m = M[i];
-    if (m.fwd && i !== fwd) { fwd = i; passNo = 1; }
-    if (m.ending && m.ending.length && !m.ending.includes(passNo)) { i++; continue; }
-    order.push(i);
-    if (m.back) {
-      const done = backDone.get(i) || 1;
-      if (done < m.times) { backDone.set(i, done + 1); passNo = done + 1; i = fwd; continue; }
-      backDone.delete(i); passNo = 1; fwd = i + 1;
-    }
-    i++;
-  }
-
-  // ---- timeline ----
-  let notes = [];
-  const measures = [];
-  let t = 0;
-  order.forEach((mi, k) => {
-    const m = M[mi];
-    measures.push({ n: m.n, t, len: m.len });
-    for (const n of m.notes) notes.push({ ...n, t: t + n.start, m: k });
-    t += m.len;
-  });
-  const total = t;
-
-  // ---- sounding pitch ----
-  let shift = 0;
-  if (transpose != null) shift = transpose;
-  const withTab = notes.filter((n) => n.string >= 1 && n.string <= 6 && n.fret >= 0);
-  if (octave !== 'auto') shift = (transpose || 0) + Number(octave) * 12;
-  else if (withTab.length) {
-    const diffs = {};
-    for (const n of withTab) { const d = OPEN[n.string - 1] + n.fret - n.midi; diffs[d] = (diffs[d] || 0) + 1; }
-    const best = Object.entries(diffs).sort((a, b) => b[1] - a[1])[0];
-    shift = Number(best[0]);
-  } else if (transpose == null && notes.length) {
-    const lo = Math.min(...notes.map((n) => n.midi));
-    if (clefOct < 0 && lo >= 52) shift = -12;
-    else if (lo < 40) shift = 12;
-  }
-  for (const n of notes) n.midi += shift;
-
-  // ---- merge ties ----
-  notes.sort((a, b) => a.t - b.t || a.midi - b.midi);
-  const open = new Map();
-  const merged = [];
-  for (const n of notes) {
-    const prev = open.get(n.midi);
-    if (n.tieStop && prev && Math.abs(prev.t + prev.dur - n.t) < 0.02) {
-      prev.dur += n.dur;
-      if (!n.tieStart) open.delete(n.midi);
-      continue;
-    }
-    merged.push(n);
-    if (n.tieStart) open.set(n.midi, n); else open.delete(n.midi);
-  }
-  notes = merged;
-
-  // ---- de-duplicate unison notes from different voices ----
-  const seen = new Set();
-  notes = notes.filter((n) => { const k = n.t.toFixed(4) + ':' + n.midi; if (seen.has(k)) return false; seen.add(k); return true; });
-
-  const dropped = assignFingering(notes);
-  notes = notes.filter((n) => n.string);
-  notes.forEach((n, k) => { n.id = k; delete n.start; delete n.tieStart; delete n.tieStop; });
-
-  return {
-    title: info.title, composer: info.composer, parts: info.parts, part: pIdx,
-    bpm: Math.round(Math.min(240, Math.max(30, bpm || 80))), beats, beatType,
-    measures, notes, total, dropped, octaveShift: shift, hadTab: withTab.length > 0,
-  };
-}
-
-// ---------- fingering ----------
-function assignFingering(notes) {
-  let hand = 2; // current hand position (fret)
-  let dropped = 0;
-  const groups = [];
-  for (const n of notes) {
-    const g = groups[groups.length - 1];
-    if (g && Math.abs(g.t - n.t) < 1e-3) g.list.push(n); else groups.push({ t: n.t, list: [n] });
-  }
-  const sounding = [];
-  for (const g of groups) {
-    // strings still ringing from earlier notes
-    const busy = new Set(sounding.filter((s) => s.t + s.dur > g.t + 1e-3 && s.string).map((s) => s.string));
-    // keep valid given tab
-    const fixed = g.list.filter((n) => n.string >= 1 && n.string <= 6 && n.fret != null && n.fret >= 0 && OPEN[n.string - 1] + n.fret === n.midi);
-    for (const n of g.list) if (!fixed.includes(n)) { n.string = null; n.fret = null; }
-    let todo = g.list.filter((n) => !fixed.includes(n)).sort((a, b) => a.midi - b.midi);
-    const used = new Set(fixed.map((n) => n.string));
-    // too many notes for remaining strings: drop extras (keep highest + lowest)
-    while (todo.length > 6 - used.size) { todo.splice(Math.floor(todo.length / 2), 1); dropped++; }
-    let best = null, bestCost = Infinity;
-    const choice = new Array(todo.length);
-    const fixedFrets = fixed.filter((n) => n.fret > 0).map((n) => n.fret);
-    const dfs = (k, cost) => {
-      if (cost >= bestCost) return;
-      if (k === todo.length) {
-        const fr = fixedFrets.concat(choice.filter((c) => c && c.fret > 0).map((c) => c.fret));
-        let span = 0; if (fr.length) span = Math.max(...fr) - Math.min(...fr);
-        const total = cost + (span > 4 ? (span - 4) * 12 : 0);
-        if (total < bestCost) { bestCost = total; best = choice.slice(); }
-        return;
-      }
-      const n = todo[k];
-      let any = false;
-      for (let s = 1; s <= 6; s++) {
-        if (used.has(s)) continue;
-        const f = n.midi - OPEN[s - 1];
-        if (f < 0 || f > MAX_FRET) continue;
-        any = true;
-        let c = f === 0 ? 0.5 : 1 + f * 0.25 + Math.abs(f - hand) * 1.2;
-        if (busy.has(s)) c += 6;
-        used.add(s); choice[k] = { string: s, fret: f };
-        dfs(k + 1, cost + c);
-        used.delete(s);
-      }
-      if (!any) { choice[k] = null; dfs(k + 1, cost + 50); }
-    };
-    dfs(0, 0);
-    if (best) todo.forEach((n, k) => { if (best[k]) { n.string = best[k].string; n.fret = best[k].fret; } else dropped++; });
-    else dropped += todo.length;
-    const fr = g.list.filter((n) => n.fret > 0).map((n) => n.fret);
-    if (fr.length) hand = hand * 0.4 + (fr.reduce((a, b) => a + b, 0) / fr.length) * 0.6;
-    for (const n of g.list) if (n.string) sounding.push(n);
-    while (sounding.length > 24) sounding.shift();
-  }
-  return dropped;
-}
-
-// group notes by onset — used by wait mode and game
-function onsetGroups(notes) {
-  const out = [];
-  for (const n of notes) {
-    const g = out[out.length - 1];
-    if (g && Math.abs(g.t - n.t) < 1e-3) g.notes.push(n); else out.push({ t: n.t, notes: [n] });
-  }
-  return out;
-}
-
-// audio.js — shared AudioContext, plucked-string synth, metronome click, microphone analysis
-
-let ctx = null, master = null;
-
-function setSession(type) {
-  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* not supported */ }
-}
-
-function getCtx() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    ctx = new AC({ latencyHint: 'interactive' });
-    master = ctx.createGain();
-    master.gain.value = 0.9;
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -12; comp.ratio.value = 4;
-    master.connect(comp).connect(ctx.destination);
-    setSession('playback');
-  }
-  if (ctx.state !== 'running') ctx.resume().catch(() => {});
-  return ctx;
-}
-
-// Call inside a tap handler (iOS needs a user gesture to start sound)
-function unlockAudio() {
-  const c = getCtx();
-  const b = c.createBuffer(1, 1, c.sampleRate);
-  const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start();
-  return c;
-}
-
-// ---------- plucked string (Karplus–Strong) ----------
-const cache = new Map();
-function pluckBuffer(midi) {
-  const c = getCtx();
-  if (cache.has(midi)) return cache.get(midi);
-  const sr = c.sampleRate, f = midiToFreq(midi), period = sr / f;
-  const N = Math.max(2, Math.round(period - 0.5));
-  const T60 = Math.max(0.8, Math.min(3.2, 3.2 - (midi - 40) * 0.055));
-  const len = Math.floor(sr * Math.min(3.2, T60 * 0.9 + 0.4));
-  const buf = c.createBuffer(1, len, sr);
-  const d = buf.getChannelData(0);
-  const ring = new Float32Array(N);
-  for (let i = 0; i < N; i++) ring[i] = Math.random() * 2 - 1;
-  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < N; i++) ring[i] = 0.5 * (ring[i] + ring[(i + 1) % N]); // soft nylon attack
-  let mean = 0; for (let i = 0; i < N; i++) mean += ring[i]; mean /= N;
-  for (let i = 0; i < N; i++) ring[i] -= mean;
-  const rho = Math.pow(10, -3 / (T60 * f));
-  let p = 0, peak = 0;
-  for (let n = 0; n < len; n++) {
-    const q = p + 1 === N ? 0 : p + 1;
-    const v = ring[p];
-    d[n] = v;
-    ring[p] = rho * 0.5 * (v + ring[q]);
-    p = q;
-    const a = Math.abs(v); if (a > peak) peak = a;
-  }
-  const fade = Math.floor(sr * 0.05);
-  for (let n = 0; n < fade; n++) d[len - 1 - n] *= n / fade;
-  const g = peak > 0 ? 0.8 / peak : 1;
-  for (let n = 0; n < len; n++) d[n] *= g;
-  cache.set(midi, buf);
-  return buf;
-}
-
-function pluck(midi, when = 0, dur = 1, vel = 0.5) {
-  const c = getCtx();
-  const t = Math.max(when, c.currentTime);
-  const src = c.createBufferSource();
-  src.buffer = pluckBuffer(midi);
-  const g = c.createGain();
-  g.gain.setValueAtTime(vel, t);
-  const end = t + Math.max(0.12, dur);
-  g.gain.setTargetAtTime(0, end, 0.07);
-  src.connect(g).connect(master);
-  src.start(t);
-  src.stop(Math.min(end + 0.5, t + src.buffer.duration));
-  return src;
-}
-
-let noiseBuf = null;
-function click(when = 0, accent = false, vol = 0.7) {
-  const c = getCtx();
-  if (!noiseBuf) {
-    noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.04), c.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
-  }
-  const t = Math.max(when, c.currentTime);
-  const s = c.createBufferSource(); s.buffer = noiseBuf;
-  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = accent ? 3800 : 2600; bp.Q.value = 2.5;
-  const g = c.createGain(); g.gain.value = (accent ? 1.6 : 1) * vol * 3;
-  s.connect(bp).connect(g).connect(master);
-  s.start(t);
-}
-
-// ---------- microphone ----------
-class Mic {
-  constructor() {
-    this.on = false; this.a4 = 440; this.listeners = new Set();
-    this.prevMag = null; this.fluxHist = []; this.lastOnset = -1; this.noise = 1e-4;
-  }
-  async start() {
-    const c = getCtx();
-    if (this.on) return;
-    if (this.testUrl) { // automated tests: feed a recording instead of the microphone
-      const ab = await (await fetch(this.testUrl)).arrayBuffer();
-      const buf = await c.decodeAudioData(ab);
-      const s = c.createBufferSource(); s.buffer = buf;
-      this.attach(s); s.start(); this.testSrc = s;
-      return;
-    }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('เบราว์เซอร์นี้ใช้ไมค์ไม่ได้ (ต้องเปิดผ่าน https หรือเพิ่มลงหน้าจอโฮม)');
-    setSession('play-and-record');
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    this.attach(c.createMediaStreamSource(this.stream));
-  }
-  // also used by tests to feed recorded audio instead of the microphone
-  attach(node) {
-    const c = getCtx();
-    this.src = node;
-    this.an = c.createAnalyser();
-    this.an.fftSize = 8192; this.an.smoothingTimeConstant = 0;
-    node.connect(this.an);
-    this.td = new Float32Array(this.an.fftSize);
-    this.db = new Float32Array(this.an.frequencyBinCount);
-    this.mag = new Float32Array(this.an.frequencyBinCount);
-    this.ds = new Float32Array(this.an.fftSize / 2);
-    this.binHz = c.sampleRate / this.an.fftSize;
-    this.on = true; this.prevMag = null; this.fluxHist = []; this.lastOnset = -1;
-    const loop = () => { if (!this.on) return; this.frame = this.analyze(); for (const fn of this.listeners) fn(this.frame); this.raf = requestAnimationFrame(loop); };
-    this.raf = requestAnimationFrame(loop);
-  }
-  stop() {
-    this.on = false; cancelAnimationFrame(this.raf);
-    try { this.src && this.src.disconnect(); } catch (e) {}
-    try { this.testSrc && this.testSrc.stop(); } catch (e) {}
-    this.testSrc = null;
-    if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
-    this.stream = null; this.src = null;
-    setSession('playback');
-  }
-  listen(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-
-  analyze() {
-    const c = getCtx();
-    const now = c.currentTime;
-    this.an.getFloatTimeDomainData(this.td);
-    this.an.getFloatFrequencyData(this.db);
-    const td = this.td, n = td.length;
-    // RMS of the newest 2048 samples
-    let s = 0; for (let i = n - 2048; i < n; i++) s += td[i] * td[i];
-    const rms = Math.sqrt(s / 2048);
-    // spectrum → linear
-    const mag = this.mag, db = this.db, bh = this.binHz;
-    for (let k = 0; k < db.length; k++) mag[k] = db[k] > -160 ? Math.pow(10, db[k] / 20) : 0;
-    // spectral flux (onsets)
-    const k0 = Math.floor(70 / bh), k1 = Math.floor(3000 / bh);
-    let flux = 0;
-    if (this.prevMag) for (let k = k0; k < k1; k++) { const d = mag[k] - this.prevMag[k]; if (d > 0) flux += d; }
-    if (!this.prevMag) this.prevMag = new Float32Array(mag.length);
-    this.prevMag.set(mag);
-    const hist = this.fluxHist; hist.push(flux); if (hist.length > 45) hist.shift();
-    const sorted = hist.slice().sort((a, b) => a - b);
-    const med = sorted[Math.floor(sorted.length / 2)] || 0;
-    if (rms < this.noise * 3) this.noise = this.noise * 0.95 + rms * 0.05; else this.noise = Math.min(this.noise * 1.001, rms);
-    this.noise = Math.max(this.noise, 2e-5);
-    let onset = false;
-    if (flux > med * 3 + 0.02 && rms > Math.max(0.004, this.noise * 4) && now - this.lastOnset > 0.08 && flux >= (this.prevFlux || 0)) {
-      onset = true; this.lastOnset = now;
-      if (!this.preMag) this.preMag = new Float32Array(mag.length);
-      this.preMag.set(this.lastMag || mag); // spectrum just before this pluck
-    }
-    if (!this.lastMag) this.lastMag = new Float32Array(mag.length);
-    this.lastMag.set(mag);
-    this.prevFlux = flux;
-    // spectral floor for salience normalisation
-    let fl = []; for (let k = k0; k < k1; k += 3) fl.push(mag[k]); fl.sort((a, b) => a - b);
-    this.floor = Math.max(fl[Math.floor(fl.length / 2)] || 1e-7, 1e-7);
-    const pitch = rms > Math.max(0.003, this.noise * 3) ? this.yin() : { f: 0, clarity: 0 };
-    return { time: now, rms, flux, onset, lastOnset: this.lastOnset, f: pitch.f, clarity: pitch.clarity, midi: pitch.f ? 69 + 12 * Math.log2(pitch.f / this.a4) : null };
-  }
-
-  yin() {
-    const sr = getCtx().sampleRate / 2;
-    const td = this.td, ds = this.ds, n = td.length;
-    for (let i = 0; i < ds.length; i++) ds[i] = 0.5 * (td[2 * i] + td[2 * i + 1]);
-    const W = 1024, maxTau = Math.min(Math.floor(sr / 65), ds.length - W - 1), minTau = Math.floor(sr / 1400);
-    const off = ds.length - W - maxTau;
-    const dif = this.yd || (this.yd = new Float32Array(maxTau + 2));
-    let run = 0; dif[0] = 1;
-    let tauFound = -1;
-    for (let tau = 1; tau <= maxTau; tau++) {
-      let sum = 0;
-      for (let i = 0; i < W; i++) { const d = ds[off + i] - ds[off + i + tau]; sum += d * d; }
-      run += sum;
-      dif[tau] = run > 0 ? (sum * tau) / run : 1;
-    }
-    for (let tau = minTau; tau <= maxTau; tau++) {
-      if (dif[tau] < 0.15) { while (tau + 1 <= maxTau && dif[tau + 1] < dif[tau]) tau++; tauFound = tau; break; }
-    }
-    if (tauFound < 0) {
-      let best = 1, bt = -1; for (let tau = minTau; tau <= maxTau; tau++) if (dif[tau] < best) { best = dif[tau]; bt = tau; }
-      if (bt < 0 || best > 0.35) return { f: 0, clarity: 0 };
-      tauFound = bt;
-    }
-    const t = tauFound;
-    let better = t;
-    if (t > 1 && t < maxTau) { const a = dif[t - 1], b = dif[t], c = dif[t + 1]; const den = a + c - 2 * b; if (den !== 0) better = t + (a - c) / (2 * den); }
-    return { f: sr / better, clarity: 1 - dif[t] };
-  }
-
-  peak(f, mag = this.mag) {
-    const bh = this.binHz;
-    const c = f / bh, w = Math.max(1, (f * 0.018) / bh);
-    let m = 0; for (let k = Math.max(1, Math.floor(c - w)); k <= Math.ceil(c + w) && k < mag.length; k++) if (mag[k] > m) m = mag[k];
-    return m;
-  }
-  salience(midi, mag = this.mag) {
-    const f0 = midiToFreq(midi, this.a4);
-    let odd = 0, even = 0;
-    for (let h = 1; h <= 6; h++) { const p = this.peak(f0 * h, mag); if (h % 2) odd += p; else even += p; }
-    return { odd, even, all: odd + even };
-  }
-  // Is this note sounding right now? (works for single notes and chords)
-  hears(midi) {
-    const fr = this.frame;
-    if (!fr || fr.rms < Math.max(0.003, this.noise * 3)) return false;
-    if (fr.midi != null && fr.clarity > 0.75 && Math.abs(fr.midi - midi) < 0.5) return true;
-    const s = this.salience(midi);
-    const ratio = s.all / (this.floor * 6);
-    if (ratio < 6) return false; // ~15 dB above floor
-    const up = this.salience(midi + 1).all, dn = this.salience(midi - 1).all;
-    if (s.all < 1.3 * Math.max(up, dn)) return false;
-    if (s.odd < 0.35 * s.even) return false; // probably the octave above
-    const f0 = midiToFreq(midi, this.a4);
-    const sub = this.peak(f0 * 0.5) + this.peak(f0 * 1.5) + this.peak(f0 * 2.5);
-    if (sub > 0.6 * s.odd && midi - 12 >= 40) return false; // probably the octave below
-    // must be newly plucked: louder than just before the last onset (ignores notes still ringing)
-    if (this.preMag && this.frame.time - this.lastOnset < 0.5) {
-      const pre = this.salience(midi, this.preMag).all;
-      if (s.all < 1.5 * pre) return false;
-    }
-    return true;
-  }
-}
-const mic = new Mic();
-
-// app.js — UI for the classical guitar practice app
-
-
-const $ = (s) => document.querySelector(s);
-const $$ = (s) => Array.from(document.querySelectorAll(s));
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const STR_COL = ['#c792ff', '#5ec8ff', '#6fdc8c', '#ffe066', '#ffb347', '#ff6b5b']; // string 1..6
-const STR_NAME = ['E', 'B', 'G', 'D', 'A', 'E'];
-
-// ---------- storage ----------
-const LS = {
-  get(k, d) { try { const v = localStorage.getItem('gp:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('gp:' + k, JSON.stringify(v)); } catch (e) { /* storage off */ } },
-};
-const DB = (() => {
-  let p;
-  const open = () => (p = p || new Promise((res, rej) => {
-    const r = indexedDB.open('gp', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' });
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  }));
-  const tx = async (mode, fn) => {
-    const d = await open();
-    return new Promise((res, rej) => {
-      const t = d.transaction('songs', mode); const r = fn(t.objectStore('songs'));
-      t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error);
-    });
-  };
-  return { all: () => tx('readonly', (s) => s.getAll()), put: (o) => tx('readwrite', (s) => s.put(o)), del: (id) => tx('readwrite', (s) => s.delete(id)) };
-})();
-
-// ---------- small UI helpers ----------
-let toastT;
-function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
-function sheet(html) { $('#sheet-box').innerHTML = html; $('#sheet').classList.add('on'); return $('#sheet-box'); }
-function closeSheet() { $('#sheet').classList.remove('on'); }
-$('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
-function showMsg(title, text) {
-  const b = sheet(`<h2>${esc(title)}</h2><p>${esc(text)}</p><button class="btn pri" style="width:100%">ตกลง</button>`);
-  b.querySelector('button').onclick = closeSheet;
-}
-function micError(err) {
-  const name = err && err.name;
-  if (name === 'NotAllowedError') showMsg('ใช้ไมค์ไม่ได้', 'แอปไม่ได้รับอนุญาตให้ใช้ไมค์ ไปที่ ตั้งค่า → Safari → ไมโครโฟน แล้วเลือก "ถาม" หรือ "อนุญาต" จากนั้นเปิดแอปใหม่');
-  else showMsg('ใช้ไมค์ไม่ได้', (err && err.message) || 'เปิดไมค์ไม่สำเร็จ');
-}
-let wake = null;
-async function keepAwake(on) {
-  try {
-    if (on && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
-    if (!on && wake) { await wake.release(); wake = null; }
-  } catch (e) { wake = null; }
-}
-function fitCanvas(cv) {
-  const r = cv.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
-  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
-  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { g, W: r.width, H: r.height };
-}
-function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-const safeCache = {};
-function safeInset(side) {
-  if (safeCache[side] == null) {
-    const p = document.createElement('div'); p.style.cssText = `position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-${side});pointer-events:none`;
-    document.body.appendChild(p); safeCache[side] = p.getBoundingClientRect().height || 0; p.remove();
-  }
-  return safeCache[side];
-}
-function setSw(el, on) { el.classList.toggle('on', !!on); }
-
-// ---------- navigation ----------
-let view = 'songs';
-function show(v) {
-  if (view === 'song' && v !== 'song') { stopAll(); }
-  if (view === 'tuner' && v !== 'tuner') tunerStop();
-  if (view === 'metro' && v !== 'metro') metroStop();
-  view = v;
-  $$('.view').forEach((el) => el.classList.toggle('on', el.id === 'v-' + v));
-  $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v || (v === 'song' && b.dataset.v === 'songs')));
-}
-$$('#tabs button').forEach((b) => b.addEventListener('click', () => {
-  if (b.dataset.v === 'songs' && S.song && view !== 'song' && view !== 'songs') return show('song');
-  if (b.dataset.v === 'songs' && view === 'song') return show('songs');
-  show(b.dataset.v);
-}));
-
-// ================= LIBRARY =================
-let builtin = [];
-async function loadLibrary() {
-  builtin = SONG_INDEX;
-  await renderLibrary();
-}
-function songCard(e, del) {
-  const ini = (e.title || '?').trim().charAt(0).toUpperCase();
-  return `<button class="song" data-k="${esc(e.key)}"><span class="ic">${esc(ini)}</span><span><span class="t">${esc(e.title)}</span><br><span class="m">${esc(e.composer || '')}${e.level ? `<span class="tag">${esc(e.level)}</span>` : ''}</span></span>${del ? `<span class="x" data-del="${esc(e.id)}" role="button" aria-label="ลบ">×</span>` : ''}</button>`;
-}
-let entries = {};
-async function renderLibrary() {
-  let mine = [];
-  try { mine = await DB.all(); } catch (e) { mine = []; }
-  mine.sort((a, b) => b.added - a.added);
-  entries = {};
-  const me = mine.map((r) => ({ key: 'u:' + r.id, id: r.id, title: r.title, composer: r.composer || r.file || '', part: r.part, load: async () => r.xml, user: true }));
-  const be = builtin.map((s) => ({ key: 'b:' + s.file, title: s.title, composer: s.composer, level: s.level, load: async () => SONG_FILES[s.file] }));
-  [...me, ...be].forEach((e) => { entries[e.key] = e; });
-  $('#mine').innerHTML = me.length ? `<p class="hint" style="margin:4px 2px 8px">เพลงที่นำเข้า</p>` + me.map((e) => songCard(e, true)).join('') : '';
-  $('#builtin').innerHTML = `<p class="hint" style="margin:14px 2px 8px">เพลงฝึกในแอป</p>` + be.map((e) => songCard(e)).join('');
-}
-document.addEventListener('click', async (ev) => {
-  const del = ev.target.closest('[data-del]');
-  if (del) {
-    ev.stopPropagation();
-    const e = entries['u:' + del.dataset.del];
-    const b = sheet(`<h2>ลบเพลงนี้?</h2><p>${esc(e ? e.title : '')}</p><div class="row"><button class="btn" style="flex:1">ยกเลิก</button><button class="btn pri" style="flex:1">ลบ</button></div>`);
-    const [no, yes] = b.querySelectorAll('button');
-    no.onclick = closeSheet;
-    yes.onclick = async () => { await DB.del(del.dataset.del); closeSheet(); renderLibrary(); };
-    return;
-  }
-  const card = ev.target.closest('.song');
-  if (card) openSong(entries[card.dataset.k]);
-});
-
-function pickPart(parts, def) {
-  return new Promise((res) => {
-    const b = sheet(`<h2>เลือกแนวที่จะฝึก</h2><p>ไฟล์นี้มีหลายแนว เลือกแนวกีตาร์</p><div class="opts">${parts.slice().sort((a, b) => (b.index === def) - (a.index === def)).map((p) => `<button data-i="${p.index}">${esc(p.name)}${p.index === def ? ' <span class="tag">แนะนำ</span>' : ''}<br><span class="hint">${p.noteCount} โน้ต</span></button>`).join('')}</div><button class="btn" style="width:100%">ยกเลิก</button>`);
-    b.querySelectorAll('[data-i]').forEach((x) => { x.onclick = () => { closeSheet(); res(Number(x.dataset.i)); }; });
-    b.querySelector('.btn').onclick = () => { closeSheet(); res(null); };
-  });
-}
-async function importFile(f) {
-  try {
-    const xml = await readScoreFile(f);
-    const info = readScoreInfo(xml);
-    let part = info.defaultPart;
-    const cands = info.parts.filter((p) => p.noteCount > 0);
-    if (!cands.length) throw new Error('ไม่พบโน้ตในไฟล์นี้');
-    if (cands.length > 1) { part = await pickPart(cands, info.defaultPart); if (part == null) return; }
-    const song = parseScore(xml, { part });
-    if (!song.notes.length) throw new Error('ไม่พบโน้ตที่เล่นบนกีตาร์ได้ในแนวนี้');
-    const rec = { id: Date.now().toString(36), title: song.title, composer: song.composer, xml, part, added: Date.now(), file: f.name };
-    await DB.put(rec);
-    await renderLibrary();
-    await openSong(entries['u:' + rec.id]);
-    toast(song.dropped ? `นำเข้าแล้ว (ข้ามโน้ตที่เล่นบนกีตาร์ไม่ได้ ${song.dropped} ตัว)` : `นำเข้าแล้ว: ${song.notes.length} โน้ต`);
-  } catch (err) { showMsg('นำเข้าไม่สำเร็จ', err.message || String(err)); }
-}
-$('#file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); });
-
-// ================= SONG VIEW =================
-const S = { song: null, entry: null, beat: 0, mode: 'listen', speed: 1, loop: false, la: 0, lb: 0, sound: true, click: false, count: true, playing: false, ppb: 80, barSet: new Set(), xml: '', cfg: {} };
-const P = { segs: [{ time0: 0, beat0: 0 }], idx: 0, clickNext: 0, timer: 0, srcs: [], end: null };
-
-async function openSong(entry) {
-  if (!entry) return;
-  stopAll();
-  let xml;
-  try { xml = await entry.load(); } catch (e) { return showMsg('เปิดเพลงไม่ได้', 'โหลดไฟล์เพลงไม่สำเร็จ'); }
-  const cfg = LS.get('song:' + entry.key, {});
-  let song;
-  try { song = parseScore(xml, { part: entry.part, octave: cfg.octave ?? 'auto' }); } catch (e) { return showMsg('เปิดเพลงไม่ได้', e.message); }
-  if (!song.notes.length) return showMsg('เปิดเพลงไม่ได้', 'ไม่พบโน้ตที่เล่นบนกีตาร์ได้');
-  Object.assign(S, { song, entry, xml, cfg, beat: 0, speed: cfg.speed || 1, loop: !!cfg.loop, la: 0, lb: song.measures.length - 1 });
-  if (cfg.la != null && cfg.la < song.measures.length) S.la = cfg.la;
-  if (cfg.lb != null && cfg.lb < song.measures.length && cfg.lb >= S.la) S.lb = cfg.lb;
-  S.barSet = new Set(song.measures.map((m) => m.t.toFixed(3)));
-  const groups = onsetGroups(song.notes);
-  let minIoi = 1;
-  for (let i = 1; i < groups.length; i++) { const d = groups[i].t - groups[i - 1].t; if (d > 0.01 && d < minIoi) minIoi = d; }
-  S.ppb = clamp(30 / minIoi, 50, 160);
-  $('#s-title').textContent = song.title;
-  $('#s-comp').textContent = [song.composer, `${song.notes.length} โน้ต`].filter(Boolean).join(' • ');
-  $('#spd').value = Math.round(S.speed * 100);
-  setMode('listen');
-  syncSongUI();
-  show('song');
-  if (S.loop) S.beat = song.measures[S.la].t;
-}
-function saveCfg() { if (!S.entry) return; Object.assign(S.cfg, { speed: S.speed, loop: S.loop, la: S.la, lb: S.lb }); LS.set('song:' + S.entry.key, S.cfg); }
-function syncSongUI() {
-  const s = S.song;
-  $('#spd-l').textContent = Math.round(S.speed * 100) + '%';
-  $('#s-bpm').textContent = `${Math.round(s.bpm * S.speed)} BPM • ${s.beats}/${s.beatType}`;
-  setSw($('#o-loop'), S.loop); setSw($('#o-sound'), S.sound); setSw($('#o-click'), S.click); setSw($('#o-count'), S.count);
-  $('#loop-range').style.opacity = S.loop ? 1 : 0.45;
-  $('#la').textContent = S.la + 1; $('#lb').textContent = S.lb + 1;
-  setPlayIcon();
-}
-function setPlayIcon() {
-  const on = S.playing || W.on;
-  $('#play').innerHTML = on ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-  $('#play').setAttribute('aria-label', on ? 'หยุด' : 'เล่น');
-}
-const bps = () => (S.song.bpm * S.speed) / 60; // quarter-notes per second
-function beatAt(t) { let seg = P.segs[0]; for (const s of P.segs) if (s.time0 <= t) seg = s; return seg.beat0 + (t - seg.time0) * bps(); }
-function loopRange() { if (!S.loop) return [0, S.song.total]; const ms = S.song.measures; return [ms[S.la].t, ms[S.lb].t + ms[S.lb].len]; }
-function firstIdx(beat) { const n = S.song.notes; let lo = 0, hi = n.length; while (lo < hi) { const m = (lo + hi) >> 1; if (n[m].t < beat - 1e-6) lo = m + 1; else hi = m; } return lo; }
-function measureAt(beat) { const ms = S.song.measures; let lo = 0, hi = ms.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ms[m].t <= beat + 1e-6) lo = m; else hi = m - 1; } return lo; }
-
-function play(withCount = S.count) {
-  const c = unlockAudio();
-  metroStop();
-  const song = S.song, [la, lb] = loopRange();
-  let start = S.beat;
-  if (start >= lb - 1e-6 || start < la - 1e-6) start = la;
-  S.beat = start;
-  const now = c.currentTime, step = 4 / song.beatType;
-  let lead = 0.08;
-  if (withCount) { for (let k = 0; k < song.beats; k++) click(now + lead + (k * step) / bps(), k === 0); lead += (song.beats * step) / bps(); }
-  P.segs = [{ time0: now + lead, beat0: start }];
-  P.idx = firstIdx(start); P.clickNext = Math.ceil(start / step - 1e-6) * step; P.end = null; P.srcs = [];
-  S.playing = true;
-  clearInterval(P.timer); P.timer = setInterval(tick, 25); tick();
-  setPlayIcon(); keepAwake(true);
-}
-function tick() {
-  const c = getCtx(), now = c.currentTime, hz = now + 0.25, song = S.song, [la, lb] = loopRange(), B = bps(), step = 4 / song.beatType;
-  if (S.click) {
-    for (let guard = 0; guard < 64; guard++) {
-      const seg = P.segs[P.segs.length - 1], cb = P.clickNext;
-      if (cb >= lb - 1e-6) break;
-      const tm = seg.time0 + (cb - seg.beat0) / B;
-      if (tm > hz) break;
-      if (tm >= now - 0.01) click(tm, S.barSet.has(cb.toFixed(3)), 0.6);
-      P.clickNext += step;
-    }
-  }
-  for (let guard = 0; guard < 512; guard++) {
-    const seg = P.segs[P.segs.length - 1], n = song.notes[P.idx];
-    const inRange = n && n.t < lb - 1e-6;
-    const eb = inRange ? n.t : lb;
-    const tm = seg.time0 + (eb - seg.beat0) / B;
-    if (tm > hz) break;
-    if (!inRange) {
-      if (S.loop) {
-        P.segs.push({ time0: tm, beat0: la }); if (P.segs.length > 3) P.segs.shift();
-        P.idx = firstIdx(la); P.clickNext = Math.ceil(la / step - 1e-6) * step;
-        continue;
-      }
-      P.end = tm; break;
-    }
-    if (S.sound && tm >= now - 0.02) P.srcs.push({ s: pluck(n.midi, tm, n.dur / B, 0.42), t: tm });
-    P.idx++;
-  }
-  P.srcs = P.srcs.filter((x) => x.t > now - 5);
-  if (P.end != null && now > P.end + 0.25) { pause(); S.beat = lb; }
-}
-function pause() {
-  if (!S.playing) return;
-  const now = getCtx().currentTime;
-  clearInterval(P.timer); S.playing = false;
-  S.beat = clamp(Math.max(beatAt(now), P.segs[0].beat0), 0, S.song.total);
-  for (const x of P.srcs) if (x.t > now) { try { x.s.stop(); } catch (e) {} }
-  P.srcs = [];
-  setPlayIcon(); keepAwake(false);
-}
-function restartIfPlaying() { if (S.playing) { pause(); play(false); } }
-function stopAll() { pause(); waitStop(); }
-
-$('#play').addEventListener('click', () => {
-  if (!S.song) return;
-  if (S.mode === 'wait') { if (W.on) waitStop(); else waitStart(); return; }
-  if (S.playing) pause(); else play();
-});
-$('#rew').addEventListener('click', () => { const was = S.playing; pause(); S.beat = loopRange()[0]; if (W.on) waitJump(); if (was) play(false); });
-$('#back').addEventListener('click', () => show('songs'));
-$('#spd').addEventListener('input', (e) => { S.speed = e.target.value / 100; syncSongUI(); saveCfg(); });
-$('#spd').addEventListener('change', restartIfPlaying);
-$('#o-loop').addEventListener('click', () => { S.loop = !S.loop; if (S.loop) { const [a, b] = loopRange(); if (S.beat < a || S.beat >= b) S.beat = a; } syncSongUI(); saveCfg(); restartIfPlaying(); if (W.on) waitJump(); });
-$('#o-sound').addEventListener('click', () => { S.sound = !S.sound; syncSongUI(); });
-$('#o-click').addEventListener('click', () => { S.click = !S.click; if (S.click && S.playing) P.clickNext = Math.ceil(beatAt(getCtx().currentTime + 0.25) / (4 / S.song.beatType)) * (4 / S.song.beatType); syncSongUI(); });
-$('#o-count').addEventListener('click', () => { S.count = !S.count; syncSongUI(); });
-$$('[data-l]').forEach((b) => b.addEventListener('click', () => {
-  const n = S.song.measures.length, k = b.dataset.l;
-  if (k === 'a-') S.la = Math.max(0, S.la - 1);
-  if (k === 'a+') S.la = Math.min(n - 1, S.la + 1);
-  if (k === 'b-') S.lb = Math.max(0, S.lb - 1);
-  if (k === 'b+') S.lb = Math.min(n - 1, S.lb + 1);
-  if (S.lb < S.la) { if (k[0] === 'a') S.lb = S.la; else S.la = S.lb; }
-  if (!S.loop) S.loop = true;
-  const [a, bb] = loopRange(); if (S.beat < a || S.beat >= bb) S.beat = a;
-  syncSongUI(); saveCfg(); restartIfPlaying(); if (W.on) waitJump();
-}));
-
-function setMode(m) {
-  if (m === 'game') { openGame(); return; }
-  if (m !== S.mode) { stopAll(); }
-  S.mode = m;
-  $$('#mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
-  $('#waitbox').classList.toggle('on', m === 'wait');
-  if (m === 'wait') { $('#w-heard').textContent = 'แตะ ▶ เพื่อเริ่มฟังไมค์'; $('#w-prog').textContent = ''; }
-  setPlayIcon();
-}
-$$('#mode button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.m)));
-
-$('#s-more').addEventListener('click', () => {
-  const s = S.song, oct = S.cfg.octave ?? 'auto';
-  const chip = (v, l) => `<button data-o="${v}" class="${String(oct) === String(v) ? 'on' : ''}">${l}</button>`;
-  const b = sheet(`<h2>ตั้งค่าเพลง</h2><p>${s.notes.length} โน้ต • ${s.measures.length} ห้อง${s.dropped ? ` • ข้ามโน้ตที่เล่นไม่ได้ ${s.dropped} ตัว` : ''}${s.hadTab ? ' • ใช้ตำแหน่งนิ้วจากไฟล์' : ' • แอปเลือกตำแหน่งนิ้วให้'}</p>
-    <p style="margin-bottom:6px">ระดับเสียง (ถ้าโน้ตสูง/ต่ำผิดไปหนึ่งช่วงคู่แปด)</p>
-    <div class="chips" style="justify-content:flex-start;margin-bottom:14px">${chip(-1, 'ต่ำลง')}${chip('auto', 'อัตโนมัติ')}${chip(1, 'สูงขึ้น')}</div>
-    ${s.parts.filter((p) => p.noteCount).length > 1 && S.entry.user ? '<button class="btn" id="m-part" style="width:100%;margin-bottom:8px">เปลี่ยนแนวที่ฝึก</button>' : ''}
-    <button class="btn" id="m-close" style="width:100%">ปิด</button>`);
-  b.querySelectorAll('[data-o]').forEach((x) => { x.onclick = () => { S.cfg.octave = x.dataset.o === 'auto' ? 'auto' : Number(x.dataset.o); LS.set('song:' + S.entry.key, S.cfg); closeSheet(); openSong(S.entry); }; });
-  b.querySelector('#m-close').onclick = closeSheet;
-  const mp = b.querySelector('#m-part');
-  if (mp) mp.onclick = async () => {
-    const part = await pickPart(s.parts.filter((p) => p.noteCount), s.part);
-    if (part == null) return;
-    const all = await DB.all(); const rec = all.find((r) => r.id === S.entry.id);
-    if (rec) { rec.part = part; await DB.put(rec); await renderLibrary(); openSong(entries['u:' + rec.id]); }
-  };
-});
-
-// ---- tab drawing ----
-let dragX = null;
-const tw = $('#tabwrap');
-tw.addEventListener('pointerdown', (e) => { if (!S.song) return; if (S.playing) pause(); dragX = e.clientX; tw.setPointerCapture(e.pointerId); });
-tw.addEventListener('pointermove', (e) => { if (dragX == null) return; S.beat = clamp(S.beat - (e.clientX - dragX) / S.ppb, 0, S.song.total); dragX = e.clientX; });
-const endDrag = () => { if (dragX == null) return; dragX = null; if (W.on) waitJump(); };
-tw.addEventListener('pointerup', endDrag); tw.addEventListener('pointercancel', endDrag);
-
-function drawTab() {
-  const cv = $('#tab');
-  const { g, W: Wd, H } = fitCanvas(cv);
-  const song = S.song, now = getCtx().currentTime;
-  let beat = S.beat, countIn = 0;
-  if (S.playing) {
-    if (now < P.segs[0].time0) { beat = P.segs[0].beat0; countIn = Math.ceil(((P.segs[0].time0 - now) * bps()) / (4 / song.beatType)); }
-    else beat = beatAt(now);
-    S.beat = beat;
-  } else if (W.on && W.anim != null) { S.beat += (W.anim - S.beat) * 0.25; if (Math.abs(W.anim - S.beat) < 0.002) { S.beat = W.anim; } beat = S.beat; }
-  g.fillStyle = '#120c0a'; g.fillRect(0, 0, Wd, H);
-  const top = 34, bot = H - 18, gap = (bot - top) / 5, px = Math.round(Wd * 0.28), ppb = S.ppb;
-  const b0 = beat - px / ppb, b1 = beat + (Wd - px) / ppb;
-  if (S.loop) { const [a, b] = loopRange(); g.fillStyle = 'rgba(239,199,126,.07)'; g.fillRect(px + (a - beat) * ppb, top - 12, (b - a) * ppb, bot - top + 24); }
-  for (let s = 1; s <= 6; s++) { const y = top + (s - 1) * gap; g.strokeStyle = STR_COL[s - 1] + '66'; g.lineWidth = 0.8 + s * 0.3; g.beginPath(); g.moveTo(0, y); g.lineTo(Wd, y); g.stroke(); }
-  g.font = '600 12px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  song.measures.forEach((m, k) => {
-    if (m.t < b0 - 1 || m.t > b1) return;
-    const x = px + (m.t - beat) * ppb;
-    g.strokeStyle = '#5a463c'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke();
-    g.fillStyle = '#8a7464'; g.fillText(String(k + 1), x + 10, top - 18);
-  });
-  g.fillStyle = '#efc77e'; g.fillRect(px - 1.5, top - 14, 3, bot - top + 28);
-  const notes = song.notes;
-  let i = firstIdx(b0 - 8);
-  const target = W.on ? W.groups[W.gi] : null;
-  const tset = target ? new Set(target.notes.map((n) => n.id)) : null;
-  for (; i < notes.length; i++) {
-    const n = notes[i]; if (n.t > b1 + 0.5) break;
-    if (n.t + n.dur < b0) continue;
-    const x = px + (n.t - beat) * ppb, y = top + (n.string - 1) * gap, col = STR_COL[n.string - 1];
-    const past = n.t + n.dur < beat - 1e-3 && !tset;
-    g.strokeStyle = col + (past ? '22' : '55'); g.lineWidth = 5; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.max(0, n.dur * ppb - 14), y); g.stroke();
-    const txt = String(n.fret), w = txt.length > 1 ? 30 : 24;
-    const active = S.playing && n.t <= beat + 0.01 && beat < n.t + n.dur;
-    let fill = past ? '#3a2a24' : col;
-    if (tset && tset.has(n.id)) fill = W.heard.has(n.id) ? '#ffffff' : col;
-    else if (W.on && n.t < (target ? target.t : 1e9) - 1e-3) fill = '#3a2a24';
-    if (active) { g.shadowColor = col; g.shadowBlur = 16; }
-    rrect(g, x - w / 2, y - 12, w, 24, 7); g.fillStyle = fill; g.fill(); g.shadowBlur = 0;
-    if (tset && tset.has(n.id)) { const pulse = 3 + 2 * Math.sin(now * 6); g.strokeStyle = '#fff'; g.lineWidth = 2; rrect(g, x - w / 2 - pulse, y - 12 - pulse, w + pulse * 2, 24 + pulse * 2, 9); g.stroke(); }
-    g.fillStyle = past ? '#8a7464' : '#1a0f0a'; g.font = '700 15px -apple-system,system-ui,sans-serif'; g.fillText(txt, x, y + 1);
-  }
-  g.font = '600 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'left';
-  for (let s = 1; s <= 6; s++) { g.fillStyle = '#120c0acc'; g.fillRect(0, top + (s - 1) * gap - 8, 18, 16); g.fillStyle = STR_COL[s - 1]; g.fillText(STR_NAME[s - 1], 5, top + (s - 1) * gap + 1); }
-  if (countIn > 0) { g.fillStyle = 'rgba(18,12,10,.6)'; g.fillRect(0, 0, Wd, H); g.fillStyle = '#efc77e'; g.font = '700 72px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(String(countIn), Wd / 2, H / 2); }
-  const mi = measureAt(Math.min(beat, song.total - 1e-3));
-  $('#s-pos').textContent = `ห้อง ${mi + 1} / ${song.measures.length}`;
-}
-
-// ---- wait mode (play the right note to continue) ----
-const W = { on: false, groups: [], gi: 0, heard: new Set(), act: 0, unsub: null, anim: null };
-function waitGroups() { const [a, b] = loopRange(); return onsetGroups(S.song.notes.filter((n) => n.t >= a - 1e-6 && n.t < b - 1e-6)); }
-async function waitStart() {
-  unlockAudio(); metroStop();
-  try { await mic.start(); } catch (e) { return micError(e); }
-  W.on = true; W.groups = waitGroups(); W.unsub = mic.listen(waitFrame);
-  waitJump(); setPlayIcon(); keepAwake(true);
-}
-function waitJump() {
-  if (!W.on) return;
-  W.groups = waitGroups();
-  let gi = W.groups.findIndex((g) => g.t >= S.beat - 1e-3);
-  if (gi < 0) gi = 0;
-  W.gi = gi; waitTarget();
-}
-function waitTarget() {
-  const g = W.groups[W.gi];
-  W.heard = new Set(); W.act = getCtx().currentTime + 0.12;
-  if (!g) { waitStop(); toast('เล่นครบแล้ว เก่งมาก! 🎉'); return; }
-  W.anim = g.t;
-  $('#w-prog').textContent = `${W.gi + 1} / ${W.groups.length}`;
-}
-function waitFrame(fr) {
-  $('#w-meter').style.width = clamp(Math.sqrt(fr.rms) * 260, 0, 100) + '%';
-  const g = W.groups[W.gi];
-  if (!g) return;
-  const want = g.notes.map((n) => noteName(n.midi)).join(' + ');
-  const heardName = fr.midi != null && fr.clarity > 0.8 ? noteName(Math.round(fr.midi)) : '…';
-  $('#w-heard').innerHTML = `ดีด <span style="color:var(--spruce)">${esc(want)}</span> <span class="hint">ได้ยิน ${esc(heardName)}</span>`;
-  if (fr.time < W.act) return;
-  if (fr.lastOnset >= W.act - 0.03 && fr.time - fr.lastOnset < 0.45) {
-    for (const n of g.notes) if (!W.heard.has(n.id) && mic.hears(n.midi)) W.heard.add(n.id);
-  }
-  const need = g.notes.length <= 1 ? 1 : Math.ceil(g.notes.length * 0.6);
-  if (W.heard.size >= need) { W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; setTimeout(() => W.on && waitTarget(), 0); W.act = fr.time + 10; }
-}
-function waitStop() {
-  if (!W.on) return;
-  W.on = false; W.anim = null; if (W.unsub) W.unsub(); W.unsub = null;
-  mic.stop(); setPlayIcon(); keepAwake(false);
-  $('#w-heard').textContent = 'แตะ ▶ เพื่อเริ่มฟังไมค์'; $('#w-meter').style.width = '0';
-}
-$('#w-hint').addEventListener('click', () => {
-  const c = unlockAudio(); let g = W.groups[W.gi];
-  if (!W.on) { const gs = waitGroups(); g = gs.find((x) => x.t >= S.beat - 1e-3) || gs[0]; }
-  if (!g) return;
-  const now = c.currentTime + 0.03;
-  g.notes.forEach((n) => pluck(n.midi, now, Math.min(1.2, n.dur / bps()), 0.5));
-  W.act = now + 1.3;
-});
-$('#w-skip').addEventListener('click', () => { if (!W.on) return; W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; waitTarget(); });
-
-// ================= GAME =================
-const G = { on: false, run: false, paused: false, notes: [], t0: 0, pauseAt: 0, endT: 0, la: 0, B: 1, score: 0, combo: 0, maxCombo: 0, res: null, fx: [], used: new Map(), unsub: null, raf: 0, timer: 0, clickNext: 0, click: true, latency: LS.get('lat', 0.06), speed: 1 };
-function openGame() {
-  stopAll();
-  $('#game').classList.add('on');
-  G.on = true; G.run = false; G.speed = S.speed;
-  gameIntro();
-  cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(gameLoop);
-}
-function gameIntro() {
-  const [la, lb] = loopRange();
-  const ms = S.song.measures;
-  const range = S.loop ? `ห้อง ${S.la + 1}–${S.lb + 1}` : `ทั้งเพลง (${ms.length} ห้อง)`;
-  const n = S.song.notes.filter((x) => x.t >= la - 1e-6 && x.t < lb - 1e-6).length;
-  const best = LS.get('best:' + S.entry.key, null);
-  gamePanel(`<h2>${esc(S.song.title)}</h2><p class="hint" style="margin:4px 0 12px">${range} • ${n} โน้ต${best ? ` • สถิติ ${best.acc}%` : ''}</p>
-    <div class="slider" style="text-align:left"><label><span>ความเร็ว</span><span id="gs-l">${Math.round(G.speed * 100)}%</span></label><input id="gs" type="range" min="25" max="150" step="5" value="${Math.round(G.speed * 100)}"></div>
-    <div class="opt"><span>คลิกจังหวะ</span><button class="sw ${G.click ? 'on' : ''}" id="gc" aria-label="คลิกจังหวะ"></button></div>
-    <div class="opt"><span>ชดเชยดีเลย์ไมค์</span><div class="step"><button id="glm">−</button><output id="gl">${Math.round(G.latency * 1000)}</output><button id="glp">+</button></div></div>
-    <p class="hint" style="text-align:left;margin:8px 0 14px">ดีดกีตาร์จริงตอนโน้ตตกถึงเส้น แอปจะฟังผ่านไมค์ (โหมดนี้ไม่เปิดเสียงเพลงเพื่อไม่ให้ไมค์สับสน) ถ้าตัดสินช้า/เร็วเกินจริง ปรับค่าดีเลย์ไมค์</p>
-    <div class="row"><button class="btn" id="gx" style="flex:1">ปิด</button><button class="btn pri" id="gg" style="flex:2">เริ่มเลย</button></div>`);
-  $('#gs').oninput = (e) => { G.speed = e.target.value / 100; $('#gs-l').textContent = e.target.value + '%'; };
-  $('#gc').onclick = (e) => { G.click = !G.click; setSw(e.currentTarget, G.click); };
-  $('#glm').onclick = () => { G.latency = clamp(G.latency - 0.02, 0, 0.4); $('#gl').textContent = Math.round(G.latency * 1000); LS.set('lat', G.latency); };
-  $('#glp').onclick = () => { G.latency = clamp(G.latency + 0.02, 0, 0.4); $('#gl').textContent = Math.round(G.latency * 1000); LS.set('lat', G.latency); };
-  $('#gx').onclick = closeGame;
-  $('#gg').onclick = startGame;
-}
-function gamePanel(html) { $('#g-card').innerHTML = html; $('#g-panel').classList.add('on'); }
-function hidePanel() { $('#g-panel').classList.remove('on'); }
-async function startGame() {
-  const c = unlockAudio();
-  try { await mic.start(); } catch (e) { return micError(e); }
-  hidePanel();
-  const [la, lb] = loopRange();
-  G.B = (S.song.bpm * G.speed) / 60; G.la = la;
-  G.notes = S.song.notes.filter((n) => n.t >= la - 1e-6 && n.t < lb - 1e-6).map((n) => ({ ...n, time: (n.t - la) / G.B, hit: null, m: measureAt(n.t) }));
-  G.endT = (lb - la) / G.B + 0.8;
-  G.t0 = c.currentTime + 3; G.score = 0; G.combo = 0; G.maxCombo = 0; G.res = { p: 0, g: 0, o: 0, m: 0 }; G.fx = []; G.used = new Map();
-  G.clickNext = -Math.ceil((3 * G.B) / (4 / S.song.beatType)) * (4 / S.song.beatType);
-  G.run = true; G.paused = false;
-  if (G.unsub) G.unsub(); G.unsub = mic.listen(gameFrame);
-  clearInterval(G.timer); G.timer = setInterval(gameTick, 25);
-  keepAwake(true); hud();
-}
-function gameTick() {
-  if (!G.run || G.paused || !G.click) return;
-  const now = getCtx().currentTime, step = 4 / S.song.beatType;
-  for (let k = 0; k < 32; k++) {
-    const tm = G.t0 + G.clickNext / G.B;
-    if (tm > now + 0.2 || G.clickNext / G.B > G.endT) break;
-    if (tm >= now - 0.01) { const abs = G.la + G.clickNext; click(tm, G.clickNext < 0 ? false : S.barSet.has(abs.toFixed(3)), 0.45); }
-    G.clickNext += step;
-  }
-}
-const JUDGE = { p: ['เพอร์เฟกต์', '#efc77e', 100], g: ['ดี', '#6fdc8c', 70], o: ['โอเค', '#5ec8ff', 40] };
-function gameFrame(fr) {
-  if (!G.run || G.paused) return;
-  if (fr.lastOnset < 0 || fr.time - fr.lastOnset > 0.3) return;
-  const ot = fr.lastOnset - G.latency - G.t0;
-  for (const n of G.notes) {
-    if (n.hit || n.time < ot - 0.28) continue;
-    if (n.time > ot + 0.28) break;
-    if (G.used.get(n.midi) === fr.lastOnset) continue;
-    if (!mic.hears(n.midi)) continue;
-    const d = Math.abs(n.time - ot);
-    const j = d < 0.1 ? 'p' : d < 0.2 ? 'g' : 'o';
-    n.hit = j; n.d = +(n.time - ot).toFixed(3); G.used.set(n.midi, fr.lastOnset); G.res[j]++;
-    G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
-    G.score += JUDGE[j][2] * Math.min(4, 1 + Math.floor(G.combo / 10));
-    G.fx.push({ s: n.string, t: fr.time, txt: JUDGE[j][0], col: JUDGE[j][1] });
-    hud();
-  }
-}
-function hud() {
-  $('#g-score').textContent = G.score.toLocaleString();
-  $('#g-combo').textContent = G.combo >= 2 ? `คอมโบ ${G.combo}  x${Math.min(4, 1 + Math.floor(G.combo / 10))}` : '';
-  const judged = G.res ? G.res.p + G.res.g + G.res.o + G.res.m : 0;
-  $('#g-acc').textContent = judged ? Math.round(((judged - G.res.m) / judged) * 100) + '%' : '';
-}
-function gameLoop() {
-  if (!G.on) return;
-  G.raf = requestAnimationFrame(gameLoop);
-  const cv = $('#gcv'); const { g, W: Wd, H } = fitCanvas(cv);
-  const now = getCtx().currentTime;
-  const gt = G.run ? (G.paused ? G.pauseAt : now) - G.t0 : -3;
-  if (G.run && !G.paused) {
-    for (const n of G.notes) { if (n.time > gt - 0.36) break; if (!n.hit) { n.hit = 'm'; G.res.m++; G.combo = 0; G.fx.push({ s: n.string, t: now, txt: 'พลาด', col: '#ff6b5b' }); hud(); } }
-    if (gt > G.endT) finishGame();
-  }
-  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0d0807'); bg.addColorStop(1, '#24160f');
-  g.fillStyle = bg; g.fillRect(0, 0, Wd, H);
-  const safeB = safeInset('bottom'), hudB = safeInset('top') + 70;
-  const laneW = Math.min(Wd / 6.6, 84), x0 = (Wd - laneW * 6) / 2, hitY = H - 120 - safeB, topY = hudB + 50, pxs = (hitY - topY) / 2.1;
-  const laneX = (s) => x0 + (6 - s) * laneW + laneW / 2; // string 6 on the left
-  for (let s = 6; s >= 1; s--) {
-    const x = laneX(s);
-    g.fillStyle = s % 2 ? 'rgba(255,255,255,.025)' : 'rgba(255,255,255,.045)'; g.fillRect(x - laneW / 2, hudB + 10, laneW, hitY - hudB + 30);
-    g.strokeStyle = STR_COL[s - 1] + '88'; g.lineWidth = 0.8 + s * 0.35; g.beginPath(); g.moveTo(x, hudB + 10); g.lineTo(x, hitY + 40); g.stroke();
-  }
-  g.fillStyle = '#efc77e33'; g.fillRect(x0 - 6, hitY - 3, laneW * 6 + 12, 6);
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (let s = 6; s >= 1; s--) {
-    const x = laneX(s);
-    g.strokeStyle = STR_COL[s - 1]; g.lineWidth = 3; g.beginPath(); g.arc(x, hitY, laneW * 0.32, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = STR_COL[s - 1]; g.font = '700 15px -apple-system,system-ui,sans-serif'; g.fillText(STR_NAME[s - 1], x, hitY + laneW * 0.32 + 18);
-    g.fillStyle = '#8a7464'; g.font = '600 11px -apple-system,system-ui,sans-serif'; g.fillText('สาย ' + s, x, hitY + laneW * 0.32 + 36);
-  }
-  g.save(); g.beginPath(); g.rect(0, hudB + 10, Wd, H); g.clip();
-  for (const n of G.notes) {
-    const y = hitY - (n.time - gt) * pxs;
-    if (y < hudB - 40) break;
-    if (n.hit && n.hit !== 'm') continue;
-    const tailH = n.dur / G.B * pxs;
-    if (y - tailH > H) continue;
-    const x = laneX(n.string), col = STR_COL[n.string - 1], miss = n.hit === 'm';
-    if (tailH > 30) { g.fillStyle = col + (miss ? '18' : '40'); g.fillRect(x - 5, y - tailH, 10, tailH); }
-    const w = laneW * 0.78;
-    rrect(g, x - w / 2, y - 16, w, 32, 10); g.fillStyle = miss ? '#3a2a24' : col; g.fill();
-    g.fillStyle = miss ? '#8a7464' : '#1a0f0a'; g.font = '700 19px -apple-system,system-ui,sans-serif'; g.fillText(String(n.fret), x, y + 1);
-  }
-  g.restore();
-  G.fx = G.fx.filter((f) => now - f.t < 0.6);
-  for (const f of G.fx) {
-    const a = 1 - (now - f.t) / 0.6, x = laneX(f.s);
-    g.globalAlpha = a;
-    g.strokeStyle = f.col; g.lineWidth = 3; g.beginPath(); g.arc(x, hitY, laneW * 0.32 + (1 - a) * 26, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = f.col; g.font = '700 16px -apple-system,system-ui,sans-serif'; g.fillText(f.txt, clamp(x, 46, Wd - 46), hitY - 44 - (1 - a) * 30);
-    g.globalAlpha = 1;
-  }
-  if (G.run && G.notes.length) { g.fillStyle = '#33241e'; g.fillRect(16, hudB, Wd - 32, 4); g.fillStyle = '#efc77e'; g.fillRect(16, hudB, (Wd - 32) * clamp(gt / G.endT, 0, 1), 4); }
-  if (mic.on && mic.frame) { const h = clamp(Math.sqrt(mic.frame.rms) * 2.6, 0, 1) * (hitY - topY); g.fillStyle = '#6fdc8c88'; g.fillRect(Wd - 8, hitY - h, 4, h); }
-  if (G.run && gt < 0) { g.fillStyle = '#efc77e'; g.font = '700 96px -apple-system,system-ui,sans-serif'; g.fillText(String(Math.ceil(-gt)), Wd / 2, H * 0.42); g.font = '600 16px -apple-system,system-ui,sans-serif'; g.fillStyle = '#bfa996'; g.fillText('เตรียมดีด!', Wd / 2, H * 0.42 + 70); }
-}
-function finishGame() {
-  G.run = false; clearInterval(G.timer); if (G.unsub) G.unsub(); G.unsub = null; mic.stop(); keepAwake(false);
-  const r = G.res, total = G.notes.length || 1, hits = r.p + r.g + r.o;
-  const acc = Math.round((hits / total) * 100);
-  const stars = acc >= 95 ? 3 : acc >= 80 ? 2 : acc >= 60 ? 1 : 0;
-  const byM = {}; for (const n of G.notes) if (n.hit === 'm') byM[n.m + 1] = (byM[n.m + 1] || 0) + 1;
-  const worst = Object.entries(byM).sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => x[0]);
-  const key = 'best:' + S.entry.key, best = LS.get(key, null);
-  const isBest = !best || acc > best.acc || (acc === best.acc && G.score > best.score);
-  if (isBest) LS.set(key, { acc, score: G.score });
-  const msg = acc >= 95 ? 'สุดยอด! ลองเพิ่มความเร็วดู' : acc >= 80 ? 'ดีมาก! อีกนิดเดียว' : acc >= 60 ? 'กำลังดี ฝึกท่อนที่พลาดเพิ่ม' : 'ลองลดความเร็วแล้วเล่นใหม่';
-  gamePanel(`<div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><div class="big-num">${acc}%</div><p class="hint">${isBest ? 'สถิติใหม่! • ' : ''}${esc(msg)}</p>
-    <div class="grid3"><div>เพอร์เฟกต์<b>${r.p}</b></div><div>ดี / โอเค<b>${r.g} / ${r.o}</b></div><div>พลาด<b>${r.m}</b></div><div>คอมโบสูงสุด<b>${G.maxCombo}</b></div></div>
-    ${worst.length ? `<p class="hint" style="margin-bottom:12px">ห้องที่พลาดบ่อย: ${worst.join(', ')}</p>` : ''}
-    <div class="row"><button class="btn" id="gx" style="flex:1">กลับไปฝึก</button><button class="btn pri" id="gr" style="flex:1">เล่นอีกครั้ง</button></div>`);
-  $('#gx').onclick = closeGame; $('#gr').onclick = gameIntro;
-}
-function closeGame() {
-  G.on = false; G.run = false; clearInterval(G.timer); cancelAnimationFrame(G.raf);
-  if (G.unsub) G.unsub(); G.unsub = null; mic.stop(); keepAwake(false);
-  $('#game').classList.remove('on'); hidePanel();
-}
-$('#g-pause').addEventListener('click', () => {
-  if (!G.run) return;
-  G.paused = true; G.pauseAt = getCtx().currentTime;
-  gamePanel(`<h2>หยุดชั่วคราว</h2><div class="row" style="margin-top:14px"><button class="btn" id="gq" style="flex:1">ออก</button><button class="btn" id="gre" style="flex:1">เริ่มใหม่</button><button class="btn pri" id="gco" style="flex:1">เล่นต่อ</button></div>`);
-  $('#gq').onclick = closeGame;
-  $('#gre').onclick = () => { G.run = false; clearInterval(G.timer); gameIntro(); };
-  $('#gco').onclick = () => { const now = getCtx().currentTime; G.t0 += now - G.pauseAt + 1.5; G.paused = false; hidePanel(); };
-});
-
-// ================= TUNER =================
-const T = { on: false, lock: null, hist: [], unsub: null, last: 0 };
-$('#t-strings').innerHTML = [6, 5, 4, 3, 2, 1].map((s) => `<button data-s="${s}" style="color:${STR_COL[s - 1]}"><b>${STR_NAME[s - 1]}</b><span>สาย ${s}</span></button>`).join('');
-(() => { let h = ''; for (let c = -50; c <= 50; c += 10) { const a = ((c / 50) * 80 - 90) * Math.PI / 180; const r1 = 88, r2 = c % 50 === 0 ? 76 : 82; h += `<line x1="${100 + r1 * Math.cos(a)}" y1="${100 + r1 * Math.sin(a)}" x2="${100 + r2 * Math.cos(a)}" y2="${100 + r2 * Math.sin(a)}" stroke="#8a7464" stroke-width="1.5"/>`; } $('#ticks').innerHTML = h; })();
-function a4Show() { $('#a4').textContent = mic.a4; }
-mic.a4 = LS.get('a4', 440); a4Show();
-$('#a4m').addEventListener('click', () => { mic.a4 = clamp(mic.a4 - 1, 430, 450); LS.set('a4', mic.a4); a4Show(); });
-$('#a4p').addEventListener('click', () => { mic.a4 = clamp(mic.a4 + 1, 430, 450); LS.set('a4', mic.a4); a4Show(); });
-$('#t-auto').addEventListener('click', () => { T.lock = null; tunerMarks(); });
-$$('#t-strings button').forEach((b) => b.addEventListener('click', () => {
-  const s = Number(b.dataset.s), c = unlockAudio();
-  T.lock = s; tunerMarks();
-  pluck(OPEN[s - 1] + 12 * Math.log2(mic.a4 / 440), c.currentTime + 0.02, 2.5, 0.6);
-}));
-function tunerMarks(hit) {
-  $('#t-auto').classList.toggle('on', T.lock == null);
-  $$('#t-strings button').forEach((b) => { const s = Number(b.dataset.s); b.classList.toggle('on', T.lock === s); b.classList.toggle('hit', hit === s); });
-}
-$('#t-go').addEventListener('click', async () => {
-  if (T.on) return tunerStop();
-  unlockAudio(); metroStop();
-  try { await mic.start(); } catch (e) { return micError(e); }
-  T.on = true; T.hist = []; T.unsub = mic.listen(tunerFrame);
-  $('#t-go').textContent = 'หยุด'; $('#t-state').textContent = 'ดีดสายได้เลย'; keepAwake(true);
-});
-function tunerStop() {
-  if (!T.on) return;
-  T.on = false; if (T.unsub) T.unsub(); T.unsub = null; mic.stop(); keepAwake(false);
-  $('#t-go').textContent = 'เริ่มจูน'; $('#t-state').innerHTML = '&nbsp;'; $('#t-note').textContent = '–'; $('#t-hz').innerHTML = '&nbsp;';
-  $('#needle').style.transform = 'rotate(0deg)'; tunerMarks();
-}
-function tunerFrame(fr) {
-  if (fr.f && fr.clarity > 0.85) {
-    T.hist.push(fr.midi); if (T.hist.length > 7) T.hist.shift(); T.last = fr.time;
-    const med = T.hist.slice().sort((a, b) => a - b)[T.hist.length >> 1];
-    let target, str = null;
-    if (T.lock) { target = OPEN[T.lock - 1]; str = T.lock; }
-    else {
-      let bi = 0; for (let i = 1; i < 6; i++) if (Math.abs(med - OPEN[i]) < Math.abs(med - OPEN[bi])) bi = i;
-      if (Math.abs(med - OPEN[bi]) < 2.5) { target = OPEN[bi]; str = bi + 1; } else target = Math.round(med);
-    }
-    const cents = clamp((med - target) * 100, -99, 99);
-    const nm = noteName(target);
-    $('#t-note').innerHTML = `${esc(nm.replace(/-?\d+$/, ''))}<small>${esc(nm.match(/-?\d+$/)[0])}</small>`;
-    $('#t-hz').textContent = `${(mic.a4 * Math.pow(2, (med - 69) / 12)).toFixed(1)} Hz • ${cents > 0 ? '+' : ''}${Math.round(cents)} เซนต์`;
-    $('#needle').style.transform = `rotate(${(clamp(cents, -50, 50) / 50) * 80}deg)`;
-    const st = $('#t-state');
-    if (Math.abs(cents) <= 5) { st.textContent = 'ตรงแล้ว ✓'; st.style.color = 'var(--ok)'; }
-    else if (cents < 0) { st.textContent = Math.abs(cents) > 50 ? 'ต่ำไปมาก — ขันให้ตึงขึ้น' : 'ต่ำไป — ขันให้ตึงขึ้นนิดหนึ่ง'; st.style.color = 'var(--spruce)'; }
-    else { st.textContent = cents > 50 ? 'สูงไปมาก — คลายสายลง' : 'สูงไป — คลายลงนิดหนึ่ง'; st.style.color = 'var(--bad)'; }
-    tunerMarks(Math.abs(cents) <= 5 ? str : null);
-    if (!T.lock) $$('#t-strings button').forEach((b) => b.classList.toggle('on', Number(b.dataset.s) === str));
-  } else if (fr.time - T.last > 1.5 && T.hist.length) {
-    T.hist = []; $('#t-state').textContent = 'ดีดสายได้เลย'; $('#t-state').style.color = ''; $('#needle').style.transform = 'rotate(0deg)';
-  }
-}
-
-// ================= METRONOME =================
-const M = { on: false, bpm: LS.get('mbpm', 80), sig: LS.get('msig', 4), next: 0, beat: 0, timer: 0, taps: [] };
-function tempoName(b) { return b < 60 ? 'Largo' : b < 66 ? 'Larghetto' : b < 76 ? 'Adagio' : b < 108 ? 'Andante' : b < 120 ? 'Moderato' : b < 168 ? 'Allegro' : b < 200 ? 'Presto' : 'Prestissimo'; }
-function metroUI() {
-  $('#m-bpm').textContent = M.bpm; $('#m-name').textContent = tempoName(M.bpm); $('#m-range').value = M.bpm;
-  $('#m-dots').innerHTML = Array.from({ length: M.sig }, (_, i) => `<i class="${i === 0 ? 'acc' : ''}"></i>`).join('');
-  $$('#m-sig button').forEach((b) => b.classList.toggle('on', Number(b.dataset.s) === M.sig));
-  $('#m-go').textContent = M.on ? 'หยุด' : 'เริ่ม';
-}
-function setBpm(v) { M.bpm = clamp(Math.round(v), 30, 240); LS.set('mbpm', M.bpm); metroUI(); }
-$$('[data-b]').forEach((b) => b.addEventListener('click', () => setBpm(M.bpm + Number(b.dataset.b))));
-$('#m-range').addEventListener('input', (e) => setBpm(Number(e.target.value)));
-$$('#m-sig button').forEach((b) => b.addEventListener('click', () => { M.sig = Number(b.dataset.s); M.beat = 0; LS.set('msig', M.sig); metroUI(); }));
-$('#m-tap').addEventListener('click', () => {
-  const t = performance.now(); M.taps = M.taps.filter((x) => t - x < 2500); M.taps.push(t);
-  if (M.taps.length >= 2) { const d = (M.taps[M.taps.length - 1] - M.taps[0]) / (M.taps.length - 1); setBpm(60000 / d); }
-});
-$('#m-go').addEventListener('click', () => (M.on ? metroStop() : metroStart()));
-function metroStart() {
-  const c = unlockAudio(); pause(); waitStop();
-  M.on = true; M.next = c.currentTime + 0.06; M.beat = 0;
-  clearInterval(M.timer);
-  M.timer = setInterval(() => {
-    const now = getCtx().currentTime;
-    while (M.next < now + 0.15) {
-      const b = M.beat, acc = b === 0;
-      click(M.next, acc, acc ? 0.8 : 0.6);
-      setTimeout(() => { if (!M.on) return; $$('#m-dots i').forEach((d, i) => d.classList.toggle('on', i === b)); }, Math.max(0, (M.next - now) * 1000));
-      M.next += 60 / M.bpm; M.beat = (M.beat + 1) % M.sig;
-    }
-  }, 25);
-  metroUI(); keepAwake(true);
-}
-function metroStop() { if (!M.on) return; M.on = false; clearInterval(M.timer); $$('#m-dots i').forEach((d) => d.classList.remove('on')); metroUI(); keepAwake(false); }
-metroUI();
-
-// ================= main loop & start =================
-function frame() { if (view === 'song' && S.song) drawTab(); requestAnimationFrame(frame); }
-requestAnimationFrame(frame);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); metroStop(); } });
-loadLibrary();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-
-// hooks for automated tests
-window.GP = { S, G, W, T, M, mic, parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };
-
-}
-</script>
+<canvas id="fx" aria-hidden="true"></canvas>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

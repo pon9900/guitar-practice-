@@ -1,0 +1,887 @@
+// app.js — UI for the classical guitar practice app
+import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js';
+import { getCtx, unlockAudio, pluck, click, mic } from './audio.js';
+import * as PR from './progress.js';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => Array.from(document.querySelectorAll(s));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const STR_COL = ['#c792ff', '#5ec8ff', '#6fdc8c', '#ffe066', '#ffb347', '#ff6b5b']; // string 1..6
+const STR_NAME = ['E', 'B', 'G', 'D', 'A', 'E'];
+const LEVELS = ['', 'เริ่มต้น', 'ง่าย', 'ปานกลาง', 'ยาก', 'ยากมาก'];
+const strName = (s, tuning) => (tuning && tuning[s - 1] !== OPEN[s - 1] ? noteName(tuning[s - 1]).replace(/-?\d+$/, '') : STR_NAME[s - 1]);
+
+// ---------- storage ----------
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('gp:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('gp:' + k, JSON.stringify(v)); } catch (e) { /* storage off */ } },
+};
+const DB = (() => {
+  let p;
+  const open = () => (p = p || new Promise((res, rej) => {
+    const r = indexedDB.open('gp', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const tx = async (mode, fn) => {
+    const d = await open();
+    return new Promise((res, rej) => {
+      const t = d.transaction('songs', mode); const r = fn(t.objectStore('songs'));
+      t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error);
+    });
+  };
+  return { all: () => tx('readonly', (s) => s.getAll()), put: (o) => tx('readwrite', (s) => s.put(o)), del: (id) => tx('readwrite', (s) => s.delete(id)) };
+})();
+
+// ---------- small UI helpers ----------
+let toastT;
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+function sheet(html) { $('#sheet-box').innerHTML = html; $('#sheet').classList.add('on'); return $('#sheet-box'); }
+function closeSheet() { $('#sheet').classList.remove('on'); }
+$('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+function showMsg(title, text) {
+  const b = sheet(`<h2>${esc(title)}</h2><p>${esc(text)}</p><button class="btn pri" style="width:100%">ตกลง</button>`);
+  b.querySelector('button').onclick = closeSheet;
+}
+function micError(err) {
+  const name = err && err.name;
+  if (name === 'NotAllowedError') showMsg('ใช้ไมค์ไม่ได้', 'แอปไม่ได้รับอนุญาตให้ใช้ไมค์ ไปที่ ตั้งค่า → Safari → ไมโครโฟน แล้วเลือก "ถาม" หรือ "อนุญาต" จากนั้นเปิดแอปใหม่');
+  else showMsg('ใช้ไมค์ไม่ได้', (err && err.message) || 'เปิดไมค์ไม่สำเร็จ');
+}
+let wake = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+    if (!on && wake) { await wake.release(); wake = null; }
+  } catch (e) { wake = null; }
+}
+function fitCanvas(cv) {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { g, W: r.width, H: r.height };
+}
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+const safeCache = {};
+function safeInset(side) {
+  if (safeCache[side] == null) {
+    const p = document.createElement('div'); p.style.cssText = `position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-${side});pointer-events:none`;
+    document.body.appendChild(p); safeCache[side] = p.getBoundingClientRect().height || 0; p.remove();
+  }
+  return safeCache[side];
+}
+function setSw(el, on) { el.classList.toggle('on', !!on); }
+
+// ---------- navigation ----------
+let view = 'songs';
+function show(v) {
+  if (view === 'song' && v !== 'song') { stopAll(); }
+  if (view === 'tuner' && v !== 'tuner') tunerStop();
+  if (view === 'metro' && v !== 'metro') metroStop();
+  view = v;
+  if (v === 'songs' && typeof renderHome === 'function') { renderHome(); renderEx(); renderBuiltin(); }
+  $$('.view').forEach((el) => el.classList.toggle('on', el.id === 'v-' + v));
+  $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v || (v === 'song' && b.dataset.v === 'songs')));
+}
+$$('#tabs button').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.v === 'songs' && S.song && view !== 'song' && view !== 'songs') return show('song');
+  if (b.dataset.v === 'songs' && view === 'song') return show('songs');
+  show(b.dataset.v);
+}));
+
+// ================= LIBRARY =================
+let builtin = [];
+const LIB = { level: 0, q: '' };
+async function loadLibrary() {
+  try { builtin = await (await fetch('songs/index.json')).json(); } catch (e) { builtin = []; }
+  await renderLibrary();
+}
+const EXK = { x: 'พื้นฐาน', scale: 'สเกล', penta: 'เพนทาโทนิก', chord: 'คอร์ด', arp: 'นิ้วขวา/ซ้าย' };
+const KIC = { x: 'เริ่ม', scale: 'สเกล', penta: 'Pent', chord: 'Am', arp: 'pima', g: '♪', m: '♫' };
+const isEx = (e) => !e.user && e.kind && e.kind in EXK;
+function starsHtml(key) {
+  const b = PR.best(key);
+  if (!b) return '';
+  return `<span class="sr"><span class="st">${'★'.repeat(clamp(Number(b.stars) || 0, 0, 3))}<i>${'★'.repeat(3 - clamp(Number(b.stars) || 0, 0, 3))}</i></span><br><span class="pc">${Number(b.acc) || 0}%</span></span>`;
+}
+function songCard(e, del, i = 0) {
+  const ini = e.user ? (e.title || '?').trim().charAt(0).toUpperCase() : (KIC[e.kind] || '♪');
+  const tags = [e.level ? `<span class="tag">${esc(LEVELS[e.level] || e.level)}</span>` : '', e.kind === 'm' ? '<span class="tag">ทำนอง</span>' : '', e.tuning === 'D' ? '<span class="tag">สาย 6 = D</span>' : ''].join('');
+  const cls = isEx(e) ? 'excard' : 'song';
+  return `<button class="${cls}" style="--i:${i}" data-k="${esc(e.key)}"><span class="ic k-${esc(e.kind && e.kind in EXK ? e.kind : 'x')}">${esc(ini)}</span><span><span class="t">${esc(e.title)}</span><br><span class="m">${esc(e.composer || '')}${tags}</span></span>${del ? `<span class="x" data-del="${esc(e.id)}" role="button" aria-label="ลบ">×</span>` : starsHtml(e.key)}</button>`;
+}
+let entries = {};
+let userEntries = [];
+const LIBX = { cat: '' };
+async function renderLibrary() {
+  let mine = [];
+  try { mine = await DB.all(); } catch (e) { mine = []; }
+  mine.sort((a, b) => b.added - a.added);
+  entries = {};
+  userEntries = mine.map((r) => ({ key: 'u:' + r.id, id: r.id, title: r.title, composer: r.composer || r.file || '', part: r.part, load: async () => r.xml, user: true }));
+  const all = builtin.map((s) => ({ key: 'b:' + s.file, title: s.title, composer: s.composer, level: s.level, kind: s.kind, tuning: s.tuning, json: /\.json$/.test(s.file), load: async () => { const r = await fetch('songs/' + s.file); if (!r.ok) throw new Error('load'); return /\.json$/.test(s.file) ? r.json() : r.text(); } }));
+  [...userEntries, ...all].forEach((e) => { entries[e.key] = e; });
+  $('#mine').innerHTML = userEntries.length ? `<p class="hint" style="margin:10px 2px 8px">เพลงที่นำเข้า</p>` + userEntries.map((e, i) => songCard(e, true, i)).join('') : '';
+  const be = all.filter((e) => !isEx(e));
+  const counts = [0, 0, 0, 0, 0, 0]; be.forEach((e) => { counts[e.level] = (counts[e.level] || 0) + 1; });
+  $('#lv').innerHTML = [0, 1, 2, 3, 4, 5].map((l) => `<button data-lv="${l}" class="${LIB.level === l ? 'on' : ''}">${l ? esc(LEVELS[l]) : 'ทั้งหมด'} <span>${l ? counts[l] : be.length}</span></button>`).join('');
+  const ex = all.filter(isEx);
+  const cc = {}; ex.forEach((e) => { cc[e.kind] = (cc[e.kind] || 0) + 1; });
+  $('#cat').innerHTML = [['', 'ทั้งหมด', ex.length], ...Object.keys(EXK).map((k) => [k, EXK[k], cc[k] || 0])].map(([k, l, n]) => `<button data-cat="${k}" class="${LIBX.cat === k ? 'on' : ''}">${esc(l)} <span>${n}</span></button>`).join('');
+  renderBuiltin(); renderEx(); renderHome();
+}
+function renderEx() {
+  const order = Object.keys(EXK);
+  const ex = Object.values(entries).filter((e) => isEx(e) && (!LIBX.cat || e.kind === LIBX.cat)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.level - b.level);
+  let html = '', cur = null, i = 0;
+  for (const e of ex) {
+    if (e.kind !== cur) { cur = e.kind; html += `<p class="hint lvh">${esc(EXK[cur])}</p>`; }
+    html += songCard(e, false, i++);
+  }
+  $('#exlist').innerHTML = html;
+}
+function renderBuiltin() {
+  const be = Object.values(entries).filter((e) => !e.user && !isEx(e));
+  const q = LIB.q.trim().toLowerCase();
+  const list = be.filter((e) => (!LIB.level || e.level === LIB.level) && (!q || (e.title + ' ' + e.composer).toLowerCase().includes(q)));
+  let html = '', cur = -1, i = 0;
+  for (const e of list) {
+    if (e.level !== cur) { cur = e.level; html += `<p class="hint lvh">ระดับ ${cur} • ${esc(LEVELS[cur] || '')}</p>`; }
+    html += songCard(e, false, i++);
+  }
+  $('#builtin').innerHTML = html || '<p class="hint" style="padding:16px 2px">ไม่พบเพลงที่ค้นหา</p>';
+  $('#lib-count').textContent = `${list.length} เพลง`;
+}
+$('#cat').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; LIBX.cat = b.dataset.cat; $$('#cat button').forEach((x) => x.classList.toggle('on', x === b)); renderEx(); });
+$('#tabs2').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-p]'); if (!b) return;
+  $$('#tabs2 button').forEach((x) => x.classList.toggle('on', x === b));
+  $('#tabs2').classList.toggle('r', b.dataset.p === 'songs');
+  $('#pane-ex').classList.toggle('on', b.dataset.p === 'ex'); $('#pane-songs').classList.toggle('on', b.dataset.p === 'songs');
+  LS.set('pane', b.dataset.p);
+});
+if (LS.get('pane', 'ex') === 'songs') $('#tabs2 [data-p=songs]').click();
+// ---------- home: goal ring, streak, level, week ----------
+function renderHome() {
+  const min = PR.todayMinutes(), goal = PR.goal(), st = PR.streak(), L = PR.levelInfo();
+  $('#h-min').textContent = min; $('#h-goal').textContent = `/${goal} นาที`;
+  $('#ring-fg').style.strokeDashoffset = 207.3 * (1 - Math.min(1, min / goal));
+  $('#h-streak').querySelector('b').textContent = st; $('#h-streak').classList.toggle('hot', st > 0);
+  $('#h-stars').textContent = '★ ' + PR.totalStars();
+  $('#h-lv').textContent = 'Lv ' + L.lv; $('#h-bar').style.width = Math.round(L.pct * 100) + '%'; $('#h-xp').textContent = `${L.into} / ${L.need} XP ถึงเลเวลถัดไป`;
+  const wk = PR.week(), mx = Math.max(goal, ...wk.map((d) => d.min));
+  const WD = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+  $('#h-week').innerHTML = wk.map((d, i) => `<i class="${d.min ? 'on' : ''} ${i === 6 ? 'today' : ''}" style="height:${Math.max(4, (d.min / mx) * 30)}px"><span>${WD[d.wd]}</span></i>`).join('');
+  const last = PR.last(), le = last && entries[last.key];
+  $('#cont').hidden = !le; if (le) $('#cont-t').textContent = le.title;
+}
+$('#cont').addEventListener('click', () => { const l = PR.last(); if (l && entries[l.key]) openSong(entries[l.key]); });
+$('#hero').addEventListener('click', () => {
+  const b = sheet(`<h2>เป้าซ้อมต่อวัน</h2><p>เลือกจำนวนนาทีที่อยากซ้อมทุกวัน วงแหวนจะเต็มเมื่อถึงเป้า</p><div class="chips" style="justify-content:flex-start">${[5, 10, 15, 20, 30, 45, 60].map((m) => `<button data-g="${m}" class="${PR.goal() === m ? 'on' : ''}">${m} นาที</button>`).join('')}</div><button class="btn" style="width:100%;margin-top:14px">ปิด</button>`);
+  b.querySelectorAll('[data-g]').forEach((x) => { x.onclick = () => { PR.setGoal(Number(x.dataset.g)); closeSheet(); renderHome(); }; });
+  b.querySelector('.btn').onclick = closeSheet;
+});
+// ---------- effects: confetti, level-up, fanfare ----------
+const FX = { parts: [], raf: 0 };
+function confetti(n = 120) {
+  const cv = $('#fx'); const W0 = innerWidth;
+  const cols = ['#efc77e', '#ff6b5b', '#6fdc8c', '#5ec8ff', '#c792ff', '#ffe066'];
+  for (let i = 0; i < n; i++) FX.parts.push({ x: W0 / 2 + (Math.random() - 0.5) * 80, y: innerHeight * 0.35, vx: (Math.random() - 0.5) * 12, vy: -Math.random() * 13 - 4, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.4, c: cols[i % cols.length], s: 5 + Math.random() * 6, life: 0 });
+  if (!FX.raf) FX.raf = requestAnimationFrame(fxLoop);
+}
+function fxLoop() {
+  const cv = $('#fx'); const { g, W: Wd, H } = fitCanvas(cv);
+  g.clearRect(0, 0, Wd, H);
+  FX.parts = FX.parts.filter((p) => p.y < H + 30 && p.life < 240);
+  for (const p of FX.parts) {
+    p.life++; p.vy += 0.35; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+    g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore();
+  }
+  FX.raf = FX.parts.length ? requestAnimationFrame(fxLoop) : 0;
+  if (!FX.raf) g.clearRect(0, 0, Wd, H);
+}
+function fanfare() { const c = getCtx(); const t = c.currentTime + 0.05; [60, 64, 67, 72].forEach((m, i) => pluck(m, t + i * 0.09, 0.6, 0.35)); }
+PR.onProgress((ev) => {
+  if (ev.type === 'level') {
+    const d = document.createElement('div'); d.className = 'lvup'; d.innerHTML = `เลเวลอัป!<b>Lv ${ev.lv}</b>`;
+    document.body.appendChild(d); setTimeout(() => d.remove(), 2500); confetti(160);
+  }
+  if (ev.type === 'goal') toast('ถึงเป้าซ้อมวันนี้แล้ว! +50 XP', 3500);
+  if (view === 'songs' && (ev.type !== 'tick' || Math.random() < 0.1)) renderHome();
+});
+setInterval(() => {
+  if (document.hidden) return;
+  if (S.playing || W.on || (G.run && !G.paused) || M.on || T.on) PR.tickPractice();
+}, 1000);
+$('#lv').addEventListener('click', (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; LIB.level = Number(b.dataset.lv); $$('#lv button').forEach((x) => x.classList.toggle('on', x === b)); renderBuiltin(); });
+$('#q').addEventListener('input', (e) => { LIB.q = e.target.value; renderBuiltin(); });
+document.addEventListener('click', async (ev) => {
+  const del = ev.target.closest('[data-del]');
+  if (del) {
+    ev.stopPropagation();
+    const e = entries['u:' + del.dataset.del];
+    const b = sheet(`<h2>ลบเพลงนี้?</h2><p>${esc(e ? e.title : '')}</p><div class="row"><button class="btn" style="flex:1">ยกเลิก</button><button class="btn pri" style="flex:1">ลบ</button></div>`);
+    const [no, yes] = b.querySelectorAll('button');
+    no.onclick = closeSheet;
+    yes.onclick = async () => { await DB.del(del.dataset.del); closeSheet(); renderLibrary(); };
+    return;
+  }
+  const card = ev.target.closest('.song');
+  if (card) openSong(entries[card.dataset.k]);
+});
+
+function pickPart(parts, def) {
+  return new Promise((res) => {
+    const b = sheet(`<h2>เลือกแนวที่จะฝึก</h2><p>ไฟล์นี้มีหลายแนว เลือกแนวกีตาร์</p><div class="opts">${parts.slice().sort((a, b) => (b.index === def) - (a.index === def)).map((p) => `<button data-i="${p.index}">${esc(p.name)}${p.index === def ? ' <span class="tag">แนะนำ</span>' : ''}<br><span class="hint">${p.noteCount} โน้ต</span></button>`).join('')}</div><button class="btn" style="width:100%">ยกเลิก</button>`);
+    b.querySelectorAll('[data-i]').forEach((x) => { x.onclick = () => { closeSheet(); res(Number(x.dataset.i)); }; });
+    b.querySelector('.btn').onclick = () => { closeSheet(); res(null); };
+  });
+}
+async function importFile(f) {
+  try {
+    const xml = await readScoreFile(f);
+    const info = readScoreInfo(xml);
+    let part = info.defaultPart;
+    const cands = info.parts.filter((p) => p.noteCount > 0);
+    if (!cands.length) throw new Error('ไม่พบโน้ตในไฟล์นี้');
+    if (cands.length > 1) { part = await pickPart(cands, info.defaultPart); if (part == null) return; }
+    const song = parseScore(xml, { part });
+    if (!song.notes.length) throw new Error('ไม่พบโน้ตที่เล่นบนกีตาร์ได้ในแนวนี้');
+    const rec = { id: Date.now().toString(36), title: song.title, composer: song.composer, xml, part, added: Date.now(), file: f.name };
+    await DB.put(rec);
+    await renderLibrary();
+    await openSong(entries['u:' + rec.id]);
+    toast(song.dropped ? `นำเข้าแล้ว (ข้ามโน้ตที่เล่นบนกีตาร์ไม่ได้ ${song.dropped} ตัว)` : `นำเข้าแล้ว: ${song.notes.length} โน้ต`);
+  } catch (err) { showMsg('นำเข้าไม่สำเร็จ', err.message || String(err)); }
+}
+$('#file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); });
+
+// ================= SONG VIEW =================
+const S = { song: null, entry: null, beat: 0, mode: 'listen', speed: 1, loop: false, la: 0, lb: 0, sound: true, click: false, count: true, playing: false, ppb: 80, barSet: new Set(), xml: '', cfg: {} };
+const P = { segs: [{ time0: 0, beat0: 0 }], idx: 0, clickNext: 0, timer: 0, srcs: [], end: null };
+
+async function openSong(entry) {
+  if (!entry) return;
+  stopAll();
+  let xml;
+  try { xml = await entry.load(); } catch (e) { return showMsg('เปิดเพลงไม่ได้', 'โหลดไฟล์เพลงไม่สำเร็จ ลองต่ออินเทอร์เน็ตแล้วเปิดใหม่'); }
+  const cfg = LS.get('song:' + entry.key, {});
+  let song;
+  try { song = entry.json ? songFromJson(xml, { octave: cfg.octave === 'auto' || cfg.octave == null ? 0 : cfg.octave }) : parseScore(xml, { part: entry.part, octave: cfg.octave ?? 'auto' }); } catch (e) { return showMsg('เปิดเพลงไม่ได้', e.message); }
+  if (!song.tuning) song.tuning = OPEN;
+  if (entry.kind === 'x' && !song.kind) song.kind = 'x';
+  if (!song.notes.length) return showMsg('เปิดเพลงไม่ได้', 'ไม่พบโน้ตที่เล่นบนกีตาร์ได้');
+  Object.assign(S, { song, entry, xml, cfg, beat: 0, speed: cfg.speed || 1, loop: !!cfg.loop, la: 0, lb: song.measures.length - 1 });
+  if (cfg.la != null && cfg.la < song.measures.length) S.la = cfg.la;
+  if (cfg.lb != null && cfg.lb < song.measures.length && cfg.lb >= S.la) S.lb = cfg.lb;
+  S.barSet = new Set(song.measures.map((m) => m.t.toFixed(3)));
+  const groups = onsetGroups(song.notes);
+  let minIoi = 1;
+  for (let i = 1; i < groups.length; i++) { const d = groups[i].t - groups[i - 1].t; if (d > 0.01 && d < minIoi) minIoi = d; }
+  S.ppb = clamp(30 / minIoi, 50, 160);
+  $('#s-title').textContent = song.title;
+  $('#s-comp').textContent = [song.composer, `${song.notes.length} โน้ต`, entry.level ? 'ระดับ ' + LEVELS[entry.level] : ''].filter(Boolean).join(' • ');
+  $('#s-tune').style.display = song.tuningName === 'D' ? 'block' : 'none';
+  $('#s-desc').textContent = song.desc || '';
+  $('#fbcard').classList.toggle('on', !!song.kind);
+  PR.setLast(entry.key, song.title);
+  $('#spd').value = Math.round(S.speed * 100);
+  setMode('listen');
+  syncSongUI();
+  show('song');
+  if (S.loop) S.beat = song.measures[S.la].t;
+}
+function saveCfg() { if (!S.entry) return; Object.assign(S.cfg, { speed: S.speed, loop: S.loop, la: S.la, lb: S.lb }); LS.set('song:' + S.entry.key, S.cfg); }
+function syncSongUI() {
+  const s = S.song;
+  $('#spd-l').textContent = Math.round(S.speed * 100) + '%';
+  $('#s-bpm').textContent = `${Math.round(s.bpm * S.speed)} BPM • ${s.beats}/${s.beatType}`;
+  setSw($('#o-loop'), S.loop); setSw($('#o-sound'), S.sound); setSw($('#o-click'), S.click); setSw($('#o-count'), S.count);
+  $('#loop-range').style.opacity = S.loop ? 1 : 0.45;
+  $('#la').textContent = S.la + 1; $('#lb').textContent = S.lb + 1;
+  setPlayIcon();
+}
+function setPlayIcon() {
+  const on = S.playing || W.on;
+  $('#play').innerHTML = on ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+  $('#play').setAttribute('aria-label', on ? 'หยุด' : 'เล่น');
+}
+const bps = () => (S.song.bpm * S.speed) / 60; // quarter-notes per second
+function beatAt(t) { let seg = P.segs[0]; for (const s of P.segs) if (s.time0 <= t) seg = s; return seg.beat0 + (t - seg.time0) * bps(); }
+function loopRange() { if (!S.loop) return [0, S.song.total]; const ms = S.song.measures; return [ms[S.la].t, ms[S.lb].t + ms[S.lb].len]; }
+function firstIdx(beat) { const n = S.song.notes; let lo = 0, hi = n.length; while (lo < hi) { const m = (lo + hi) >> 1; if (n[m].t < beat - 1e-6) lo = m + 1; else hi = m; } return lo; }
+function measureAt(beat) { const ms = S.song.measures; let lo = 0, hi = ms.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ms[m].t <= beat + 1e-6) lo = m; else hi = m - 1; } return lo; }
+
+function play(withCount = S.count) {
+  const c = unlockAudio();
+  metroStop();
+  const song = S.song, [la, lb] = loopRange();
+  let start = S.beat;
+  if (start >= lb - 1e-6 || start < la - 1e-6) start = la;
+  S.beat = start;
+  const now = c.currentTime, step = 4 / song.beatType;
+  let lead = 0.08;
+  if (withCount) { for (let k = 0; k < song.beats; k++) click(now + lead + (k * step) / bps(), k === 0); lead += (song.beats * step) / bps(); }
+  P.segs = [{ time0: now + lead, beat0: start }];
+  P.idx = firstIdx(start); P.clickNext = Math.ceil(start / step - 1e-6) * step; P.end = null; P.srcs = [];
+  S.playing = true;
+  clearInterval(P.timer); P.timer = setInterval(tick, 25); tick();
+  setPlayIcon(); keepAwake(true);
+}
+function tick() {
+  const c = getCtx(), now = c.currentTime, hz = now + 0.25, song = S.song, [la, lb] = loopRange(), B = bps(), step = 4 / song.beatType;
+  if (S.click) {
+    for (let guard = 0; guard < 64; guard++) {
+      const seg = P.segs[P.segs.length - 1], cb = P.clickNext;
+      if (cb >= lb - 1e-6) break;
+      const tm = seg.time0 + (cb - seg.beat0) / B;
+      if (tm > hz) break;
+      if (tm >= now - 0.01) click(tm, S.barSet.has(cb.toFixed(3)), 0.6);
+      P.clickNext += step;
+    }
+  }
+  for (let guard = 0; guard < 512; guard++) {
+    const seg = P.segs[P.segs.length - 1], n = song.notes[P.idx];
+    const inRange = n && n.t < lb - 1e-6;
+    const eb = inRange ? n.t : lb;
+    const tm = seg.time0 + (eb - seg.beat0) / B;
+    if (tm > hz) break;
+    if (!inRange) {
+      if (S.loop) {
+        P.segs.push({ time0: tm, beat0: la }); if (P.segs.length > 3) P.segs.shift();
+        P.idx = firstIdx(la); P.clickNext = Math.ceil(la / step - 1e-6) * step;
+        continue;
+      }
+      P.end = tm; break;
+    }
+    if (S.sound && tm >= now - 0.02) P.srcs.push({ s: pluck(n.midi, tm, n.dur / B, 0.42), t: tm });
+    P.idx++;
+  }
+  P.srcs = P.srcs.filter((x) => x.t > now - 5);
+  if (P.end != null && now > P.end + 0.25) { pause(); S.beat = lb; }
+}
+function pause() {
+  if (!S.playing) return;
+  const now = getCtx().currentTime;
+  clearInterval(P.timer); S.playing = false;
+  S.beat = clamp(Math.max(beatAt(now), P.segs[0].beat0), 0, S.song.total);
+  for (const x of P.srcs) if (x.t > now) { try { x.s.stop(); } catch (e) {} }
+  P.srcs = [];
+  setPlayIcon(); keepAwake(false);
+}
+function restartIfPlaying() { if (S.playing) { pause(); play(false); } }
+function stopAll() { pause(); waitStop(); }
+
+$('#play').addEventListener('click', () => {
+  if (!S.song) return;
+  if (S.mode === 'wait') { if (W.on) waitStop(); else waitStart(); return; }
+  if (S.playing) pause(); else play();
+});
+$('#rew').addEventListener('click', () => { const was = S.playing; pause(); S.beat = loopRange()[0]; if (W.on) waitJump(); if (was) play(false); });
+$('#back').addEventListener('click', () => show('songs'));
+$('#spd').addEventListener('input', (e) => { S.speed = e.target.value / 100; syncSongUI(); saveCfg(); });
+$('#spd').addEventListener('change', restartIfPlaying);
+$('#o-loop').addEventListener('click', () => { S.loop = !S.loop; if (S.loop) { const [a, b] = loopRange(); if (S.beat < a || S.beat >= b) S.beat = a; } syncSongUI(); saveCfg(); restartIfPlaying(); if (W.on) waitJump(); });
+$('#o-sound').addEventListener('click', () => { S.sound = !S.sound; syncSongUI(); });
+$('#o-click').addEventListener('click', () => { S.click = !S.click; if (S.click && S.playing) P.clickNext = Math.ceil(beatAt(getCtx().currentTime + 0.25) / (4 / S.song.beatType)) * (4 / S.song.beatType); syncSongUI(); });
+$('#o-count').addEventListener('click', () => { S.count = !S.count; syncSongUI(); });
+$$('[data-l]').forEach((b) => b.addEventListener('click', () => {
+  const n = S.song.measures.length, k = b.dataset.l;
+  if (k === 'a-') S.la = Math.max(0, S.la - 1);
+  if (k === 'a+') S.la = Math.min(n - 1, S.la + 1);
+  if (k === 'b-') S.lb = Math.max(0, S.lb - 1);
+  if (k === 'b+') S.lb = Math.min(n - 1, S.lb + 1);
+  if (S.lb < S.la) { if (k[0] === 'a') S.lb = S.la; else S.la = S.lb; }
+  if (!S.loop) S.loop = true;
+  const [a, bb] = loopRange(); if (S.beat < a || S.beat >= bb) S.beat = a;
+  syncSongUI(); saveCfg(); restartIfPlaying(); if (W.on) waitJump();
+}));
+
+function setMode(m) {
+  if (m === 'game') { openGame(); return; }
+  if (m !== S.mode) { stopAll(); }
+  S.mode = m;
+  $$('#mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+  $('#waitbox').classList.toggle('on', m === 'wait');
+  if (m === 'wait') { $('#w-heard').textContent = 'แตะ ▶ เพื่อเริ่มฟังไมค์'; $('#w-prog').textContent = ''; }
+  setPlayIcon();
+}
+$$('#mode button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.m)));
+
+$('#s-more').addEventListener('click', () => {
+  const s = S.song, oct = S.cfg.octave ?? 'auto';
+  const chip = (v, l) => `<button data-o="${v}" class="${String(oct) === String(v) ? 'on' : ''}">${l}</button>`;
+  const b = sheet(`<h2>ตั้งค่าเพลง</h2><p>${s.notes.length} โน้ต • ${s.measures.length} ห้อง${s.dropped ? ` • ข้ามโน้ตที่เล่นไม่ได้ ${s.dropped} ตัว` : ''}${s.hadTab ? ' • ใช้ตำแหน่งนิ้วจากไฟล์' : ' • แอปเลือกตำแหน่งนิ้วให้'}</p>
+    <p style="margin-bottom:6px">ระดับเสียง (ถ้าโน้ตสูง/ต่ำผิดไปหนึ่งช่วงคู่แปด)</p>
+    <div class="chips" style="justify-content:flex-start;margin-bottom:14px">${chip(-1, 'ต่ำลง')}${chip('auto', 'อัตโนมัติ')}${chip(1, 'สูงขึ้น')}</div>
+    ${s.source ? `<p class="hint" style="margin-bottom:12px">ที่มาโน้ต: ${esc(s.source.site)}${s.source.original ? ' • ' + esc(s.source.original) : ''}${s.source.maintainer ? ' • ทำโน้ตโดย ' + esc(s.source.maintainer) : ''}${s.source.license ? ' • สัญญาอนุญาต ' + esc(s.source.license) : ''}${S.entry.kind === 'm' ? ' • แอปดึงเฉพาะทำนองมาเรียบเรียงเป็นเส้นเดียวสำหรับกีตาร์' : ''}</p>` : ''}
+    ${s.parts.filter((p) => p.noteCount).length > 1 && S.entry.user ? '<button class="btn" id="m-part" style="width:100%;margin-bottom:8px">เปลี่ยนแนวที่ฝึก</button>' : ''}
+    <button class="btn" id="m-close" style="width:100%">ปิด</button>`);
+  b.querySelectorAll('[data-o]').forEach((x) => { x.onclick = () => { S.cfg.octave = x.dataset.o === 'auto' ? 'auto' : Number(x.dataset.o); LS.set('song:' + S.entry.key, S.cfg); closeSheet(); openSong(S.entry); }; });
+  b.querySelector('#m-close').onclick = closeSheet;
+  const mp = b.querySelector('#m-part');
+  if (mp) mp.onclick = async () => {
+    const part = await pickPart(s.parts.filter((p) => p.noteCount), s.part);
+    if (part == null) return;
+    const all = await DB.all(); const rec = all.find((r) => r.id === S.entry.id);
+    if (rec) { rec.part = part; await DB.put(rec); await renderLibrary(); openSong(entries['u:' + rec.id]); }
+  };
+});
+
+// ---- tab drawing ----
+let dragX = null;
+const tw = $('#tabwrap');
+tw.addEventListener('pointerdown', (e) => { if (!S.song) return; if (S.playing) pause(); dragX = e.clientX; tw.setPointerCapture(e.pointerId); });
+tw.addEventListener('pointermove', (e) => { if (dragX == null) return; S.beat = clamp(S.beat - (e.clientX - dragX) / S.ppb, 0, S.song.total); dragX = e.clientX; });
+const endDrag = () => { if (dragX == null) return; dragX = null; if (W.on) waitJump(); };
+tw.addEventListener('pointerup', endDrag); tw.addEventListener('pointercancel', endDrag);
+
+function drawTab() {
+  const cv = $('#tab');
+  const { g, W: Wd, H } = fitCanvas(cv);
+  const song = S.song, now = getCtx().currentTime;
+  let beat = S.beat, countIn = 0;
+  if (S.playing) {
+    if (now < P.segs[0].time0) { beat = P.segs[0].beat0; countIn = Math.ceil(((P.segs[0].time0 - now) * bps()) / (4 / song.beatType)); }
+    else beat = beatAt(now);
+    S.beat = beat;
+  } else if (W.on && W.anim != null) { S.beat += (W.anim - S.beat) * 0.25; if (Math.abs(W.anim - S.beat) < 0.002) { S.beat = W.anim; } beat = S.beat; }
+  g.fillStyle = '#120c0a'; g.fillRect(0, 0, Wd, H);
+  const top = 34, bot = H - 18, gap = (bot - top) / 5, px = Math.round(Wd * 0.28), ppb = S.ppb;
+  const b0 = beat - px / ppb, b1 = beat + (Wd - px) / ppb;
+  if (S.loop) { const [a, b] = loopRange(); g.fillStyle = 'rgba(239,199,126,.07)'; g.fillRect(px + (a - beat) * ppb, top - 12, (b - a) * ppb, bot - top + 24); }
+  for (let s = 1; s <= 6; s++) { const y = top + (s - 1) * gap; g.strokeStyle = STR_COL[s - 1] + '66'; g.lineWidth = 0.8 + s * 0.3; g.beginPath(); g.moveTo(0, y); g.lineTo(Wd, y); g.stroke(); }
+  g.font = '600 12px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  song.measures.forEach((m, k) => {
+    if (m.t < b0 - 1 || m.t > b1) return;
+    const x = px + (m.t - beat) * ppb;
+    g.strokeStyle = '#5a463c'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke();
+    g.fillStyle = '#8a7464'; g.fillText(String(k + 1), x + 10, top - 18);
+  });
+  g.fillStyle = '#efc77e'; g.fillRect(px - 1.5, top - 14, 3, bot - top + 28);
+  const notes = song.notes;
+  let i = firstIdx(b0 - 8);
+  const target = W.on ? W.groups[W.gi] : null;
+  const tset = target ? new Set(target.notes.map((n) => n.id)) : null;
+  for (; i < notes.length; i++) {
+    const n = notes[i]; if (n.t > b1 + 0.5) break;
+    if (n.t + n.dur < b0) continue;
+    const x = px + (n.t - beat) * ppb, y = top + (n.string - 1) * gap, col = STR_COL[n.string - 1];
+    const past = n.t + n.dur < beat - 1e-3 && !tset;
+    g.strokeStyle = col + (past ? '22' : '55'); g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.max(0, n.dur * ppb - 14), y); g.stroke();
+    const txt = String(n.fret), w = txt.length > 1 ? 30 : 24;
+    const active = S.playing && n.t <= beat + 0.01 && beat < n.t + n.dur;
+    let fill = past ? '#3a2a24' : col;
+    if (tset && tset.has(n.id)) fill = W.heard.has(n.id) ? '#ffffff' : col;
+    else if (W.on && n.t < (target ? target.t : 1e9) - 1e-3) fill = '#3a2a24';
+    if (active) { g.shadowColor = col; g.shadowBlur = 16; }
+    rrect(g, x - w / 2, y - 12, w, 24, 7); g.fillStyle = fill; g.fill(); g.shadowBlur = 0;
+    if (tset && tset.has(n.id)) { const pulse = 3 + 2 * Math.sin(now * 6); g.strokeStyle = '#fff'; g.lineWidth = 2; rrect(g, x - w / 2 - pulse, y - 12 - pulse, w + pulse * 2, 24 + pulse * 2, 9); g.stroke(); }
+    g.fillStyle = past ? '#8a7464' : '#1a0f0a'; g.font = '700 15px -apple-system,system-ui,sans-serif'; g.fillText(txt, x, y + 1);
+  }
+  g.font = '600 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'left';
+  for (let s = 1; s <= 6; s++) { g.fillStyle = '#120c0acc'; g.fillRect(0, top + (s - 1) * gap - 8, 18, 16); g.fillStyle = STR_COL[s - 1]; g.fillText(strName(s, song.tuning), 5, top + (s - 1) * gap + 1); }
+  if (countIn > 0) { g.fillStyle = 'rgba(18,12,10,.6)'; g.fillRect(0, 0, Wd, H); g.fillStyle = '#efc77e'; g.font = '700 72px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(String(countIn), Wd / 2, H / 2); }
+  if (song.kind) drawFretboard(beat, tset);
+  drawBursts(g, now, px, top, gap, beat, ppb);
+  const mi = measureAt(Math.min(beat, song.total - 1e-3));
+  $('#s-pos').textContent = `ห้อง ${mi + 1} / ${song.measures.length}`;
+}
+
+// ---- fretboard diagram for exercises (scale pattern / chord shape) ----
+function chordAt(beat) { const cs = S.song.chords || []; let c = null, nx = null; for (let i = 0; i < cs.length; i++) { if (cs[i].t <= beat + 1e-3) { c = cs[i]; nx = cs[i + 1] || null; } } return [c, nx || cs[0] || null]; }
+function drawFretboard(beat, tset) {
+  const song = S.song, cv = $('#fb');
+  const { g, W: Wd, H } = fitCanvas(cv);
+  g.clearRect(0, 0, Wd, H);
+  let show, title = '', next = '';
+  const active = new Set(song.notes.filter((n) => (tset ? tset.has(n.id) : n.t <= beat + 0.01 && beat < n.t + n.dur)).map((n) => n.string + ':' + n.fret));
+  if (song.chords && song.chords.length) {
+    const [c, nx] = chordAt(beat);
+    const cur = c || song.chords[0];
+    title = cur.name; next = nx && nx !== cur ? 'ถัดไป ' + nx.name : '';
+    const end = nx && nx.t > cur.t ? nx.t : cur.t + 4;
+    show = song.notes.filter((n) => n.t >= cur.t - 1e-3 && n.t < end - 1e-3);
+  } else { show = song.notes; title = 'ผังโน้ตบนคอกีตาร์'; next = `${song.notes.length} โน้ต`; }
+  $('#fb-name').textContent = title; $('#fb-next').textContent = next;
+  const pos = new Map(); for (const n of show) pos.set(n.string + ':' + n.fret, n);
+  const frets = [...pos.values()].map((n) => n.fret);
+  let f0 = Math.min(...frets.filter((f) => f > 0), 99), f1 = Math.max(...frets, 1);
+  if (f0 === 99) f0 = 1;
+  f0 = Math.max(1, Math.min(f0, f1 - 3)); if (f1 - f0 < 3) f1 = f0 + 3;
+  const nF = f1 - f0 + 1, left = 34, right = 12, top = 12, bot = H - 30, gap = (bot - top) / 5, fw = (Wd - left - right) / nF;
+  const usedStr = new Set(show.map((n) => n.string));
+  for (let s = 1; s <= 6; s++) { const y = top + (s - 1) * gap; g.strokeStyle = STR_COL[s - 1] + '99'; g.lineWidth = 0.8 + s * 0.3; g.beginPath(); g.moveTo(left, y); g.lineTo(Wd - right, y); g.stroke(); }
+  for (let k = 0; k <= nF; k++) { const x = left + k * fw; g.strokeStyle = k === 0 && f0 === 1 ? '#efc77e' : '#5a463c'; g.lineWidth = k === 0 && f0 === 1 ? 4 : 1.5; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 11px -apple-system,system-ui,sans-serif'; g.fillStyle = '#8a7464';
+  for (let k = 0; k < nF; k++) g.fillText(String(f0 + k), left + (k + 0.5) * fw, H - 9);
+  if (song.chords && song.chords.length) for (let s = 1; s <= 6; s++) if (!usedStr.has(s)) { g.fillStyle = '#8a7464'; g.font = '700 13px -apple-system,system-ui,sans-serif'; g.fillText('×', 14, top + (s - 1) * gap); }
+  for (const n of pos.values()) {
+    const y = top + (n.string - 1) * gap, on = active.has(n.string + ':' + n.fret), col = STR_COL[n.string - 1];
+    const nm = noteName(n.midi).replace(/-?\d+$/, '');
+    if (n.fret === 0) { g.strokeStyle = col; g.lineWidth = on ? 3 : 2; g.beginPath(); g.arc(14, y, 8, 0, 7); g.stroke(); if (on) { g.fillStyle = col; g.fill(); } continue; }
+    const x = left + (n.fret - f0 + 0.5) * fw, r = Math.min(11, gap * 0.45);
+    if (on) { g.shadowColor = col; g.shadowBlur = 14; }
+    g.fillStyle = on ? '#fff' : col; g.beginPath(); g.arc(x, y, on ? r + 2 : r, 0, 7); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = '#1a0f0a'; g.font = '700 10px -apple-system,system-ui,sans-serif'; g.fillText(nm, x, y + 0.5);
+  }
+}
+const BURST = [];
+function drawBursts(g, now, px, top, gap) {
+  for (let i = BURST.length - 1; i >= 0; i--) {
+    const b = BURST[i], a = 1 - (now - b.t) / 0.6;
+    if (a <= 0) { BURST.splice(i, 1); continue; }
+    for (const s of b.strings) {
+      const y = top + (s - 1) * gap;
+      g.strokeStyle = `rgba(111,220,140,${a})`; g.lineWidth = 3; g.beginPath(); g.arc(px, y, 14 + (1 - a) * 26, 0, 7); g.stroke();
+      for (let k = 0; k < 8; k++) { const ang = k * 0.785 + b.t, rr = 16 + (1 - a) * 40; g.fillStyle = `rgba(239,199,126,${a})`; g.fillRect(px + Math.cos(ang) * rr - 2, y + Math.sin(ang) * rr - 2, 4, 4); }
+    }
+  }
+}
+
+// ---- wait mode (play the right note to continue) ----
+const W = { on: false, groups: [], gi: 0, heard: new Set(), act: 0, unsub: null, anim: null, done: 0, skips: 0, start: 0 };
+function waitGroups() { const [a, b] = loopRange(); return onsetGroups(S.song.notes.filter((n) => n.t >= a - 1e-6 && n.t < b - 1e-6)); }
+async function waitStart() {
+  unlockAudio(); metroStop();
+  try { await mic.start(); } catch (e) { return micError(e); }
+  W.on = true; W.groups = waitGroups(); W.unsub = mic.listen(waitFrame); W.done = 0; W.skips = 0; W.start = W.groups.findIndex((g) => g.t >= S.beat - 1e-3);
+  waitJump(); setPlayIcon(); keepAwake(true);
+}
+function waitJump() {
+  if (!W.on) return;
+  W.groups = waitGroups();
+  let gi = W.groups.findIndex((g) => g.t >= S.beat - 1e-3);
+  if (gi < 0) gi = 0;
+  W.gi = gi; waitTarget();
+}
+function waitTarget() {
+  const g = W.groups[W.gi];
+  W.heard = new Set(); W.act = getCtx().currentTime + 0.12;
+  if (!g) { waitFinish(); return; }
+  W.anim = g.t;
+  $('#w-prog').textContent = `${W.gi + 1} / ${W.groups.length}`;
+}
+function waitFrame(fr) {
+  $('#w-meter').style.width = clamp(Math.sqrt(fr.rms) * 260, 0, 100) + '%';
+  const g = W.groups[W.gi];
+  if (!g) return;
+  const want = g.notes.map((n) => noteName(n.midi)).join(' + ');
+  const heardName = fr.midi != null && fr.clarity > 0.8 ? noteName(Math.round(fr.midi)) : '…';
+  $('#w-heard').innerHTML = `ดีด <span style="color:var(--spruce)">${esc(want)}</span> <span class="hint">ได้ยิน ${esc(heardName)}</span>`;
+  if (fr.time < W.act) return;
+  if (fr.lastOnset >= W.act - 0.03 && fr.time - fr.lastOnset < 0.45) {
+    for (const n of g.notes) if (!W.heard.has(n.id) && mic.hears(n.midi)) W.heard.add(n.id);
+  }
+  const need = g.notes.length <= 1 ? 1 : Math.ceil(g.notes.length * 0.6);
+  if (W.heard.size >= need) { W.done++; PR.addXP(1); BURST.push({ t: getCtx().currentTime, strings: g.notes.map((n) => n.string) }); $('#tabwrap').classList.add('ok'); setTimeout(() => $('#tabwrap').classList.remove('ok'), 160); W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; setTimeout(() => W.on && waitTarget(), 0); W.act = fr.time + 10; }
+}
+function waitFinish() {
+  const total = W.done + W.skips, acc = total ? Math.round((W.done / total) * 100) : 0;
+  waitStop();
+  const r = PR.record(S.entry.key, acc);
+  PR.addXP(20 + r.stars * 10, 'เล่นจบ');
+  const b = sheet(`<div style="text-align:center"><div class="stars">${[0, 1, 2].map((k) => `<span class="s" style="animation-delay:${0.15 + k * 0.18}s">${k < r.stars ? '★' : '☆'}</span>`).join('')}</div><h2>เล่นครบแล้ว!</h2><p>ดีดถูก ${W.done} จาก ${total} ครั้ง${W.skips ? ` • ข้าม ${W.skips}` : ''}${r.isBest ? ' • สถิติใหม่!' : ''}</p><span class="xpchip">+${20 + r.stars * 10} XP</span></div><div class="row" style="margin-top:16px"><button class="btn" style="flex:1" id="wf-x">ปิด</button><button class="btn pri" style="flex:1" id="wf-r">เล่นอีกครั้ง</button></div>`);
+  b.querySelector('#wf-x').onclick = closeSheet;
+  b.querySelector('#wf-r').onclick = () => { closeSheet(); S.beat = loopRange()[0]; waitStart(); };
+  fanfare(); if (r.stars >= 2) confetti();
+}
+function waitStop() {
+  if (!W.on) return;
+  W.on = false; W.anim = null; if (W.unsub) W.unsub(); W.unsub = null;
+  mic.stop(); setPlayIcon(); keepAwake(false);
+  $('#w-heard').textContent = 'แตะ ▶ เพื่อเริ่มฟังไมค์'; $('#w-meter').style.width = '0';
+}
+$('#w-hint').addEventListener('click', () => {
+  const c = unlockAudio(); let g = W.groups[W.gi];
+  if (!W.on) { const gs = waitGroups(); g = gs.find((x) => x.t >= S.beat - 1e-3) || gs[0]; }
+  if (!g) return;
+  const now = c.currentTime + 0.03;
+  g.notes.forEach((n) => pluck(n.midi, now, Math.min(1.2, n.dur / bps()), 0.5));
+  W.act = now + 1.3;
+});
+$('#w-skip').addEventListener('click', () => { if (!W.on) return; W.skips++; W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; waitTarget(); });
+
+// ================= GAME =================
+const G = { on: false, run: false, paused: false, notes: [], t0: 0, pauseAt: 0, endT: 0, la: 0, B: 1, score: 0, combo: 0, maxCombo: 0, res: null, fx: [], used: new Map(), unsub: null, raf: 0, timer: 0, clickNext: 0, click: true, latency: LS.get('lat', 0.06), speed: 1 };
+function openGame() {
+  stopAll();
+  $('#game').classList.add('on');
+  G.on = true; G.run = false; G.speed = S.speed;
+  gameIntro();
+  cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(gameLoop);
+}
+function gameIntro() {
+  const [la, lb] = loopRange();
+  const ms = S.song.measures;
+  const range = S.loop ? `ห้อง ${S.la + 1}–${S.lb + 1}` : `ทั้งเพลง (${ms.length} ห้อง)`;
+  const n = S.song.notes.filter((x) => x.t >= la - 1e-6 && x.t < lb - 1e-6).length;
+  const best = PR.best(S.entry.key);
+  gamePanel(`<h2>${esc(S.song.title)}</h2><p class="hint" style="margin:4px 0 12px">${range} • ${n} โน้ต${best ? ` • สถิติ ${Number(best.acc) || 0}%` : ''}</p>
+    <div class="slider" style="text-align:left"><label><span>ความเร็ว</span><span id="gs-l">${Math.round(G.speed * 100)}%</span></label><input id="gs" type="range" min="25" max="150" step="5" value="${Math.round(G.speed * 100)}"></div>
+    <div class="opt"><span>คลิกจังหวะ</span><button class="sw ${G.click ? 'on' : ''}" id="gc" aria-label="คลิกจังหวะ"></button></div>
+    <div class="opt"><span>ชดเชยดีเลย์ไมค์</span><div class="step"><button id="glm">−</button><output id="gl">${Math.round(G.latency * 1000)}</output><button id="glp">+</button></div></div>
+    <p class="hint" style="text-align:left;margin:8px 0 14px">ดีดกีตาร์จริงตอนโน้ตตกถึงเส้น แอปจะฟังผ่านไมค์ (โหมดนี้ไม่เปิดเสียงเพลงเพื่อไม่ให้ไมค์สับสน) ถ้าตัดสินช้า/เร็วเกินจริง ปรับค่าดีเลย์ไมค์</p>
+    <div class="row"><button class="btn" id="gx" style="flex:1">ปิด</button><button class="btn pri" id="gg" style="flex:2">เริ่มเลย</button></div>`);
+  $('#gs').oninput = (e) => { G.speed = e.target.value / 100; $('#gs-l').textContent = e.target.value + '%'; };
+  $('#gc').onclick = (e) => { G.click = !G.click; setSw(e.currentTarget, G.click); };
+  $('#glm').onclick = () => { G.latency = clamp(G.latency - 0.02, 0, 0.4); $('#gl').textContent = Math.round(G.latency * 1000); LS.set('lat', G.latency); };
+  $('#glp').onclick = () => { G.latency = clamp(G.latency + 0.02, 0, 0.4); $('#gl').textContent = Math.round(G.latency * 1000); LS.set('lat', G.latency); };
+  $('#gx').onclick = closeGame;
+  $('#gg').onclick = startGame;
+}
+function gamePanel(html) { $('#g-card').innerHTML = html; $('#g-panel').classList.add('on'); }
+function hidePanel() { $('#g-panel').classList.remove('on'); }
+async function startGame() {
+  const c = unlockAudio();
+  try { await mic.start(); } catch (e) { return micError(e); }
+  hidePanel();
+  const [la, lb] = loopRange();
+  G.B = (S.song.bpm * G.speed) / 60; G.la = la;
+  G.notes = S.song.notes.filter((n) => n.t >= la - 1e-6 && n.t < lb - 1e-6).map((n) => ({ ...n, time: (n.t - la) / G.B, hit: null, m: measureAt(n.t) }));
+  G.endT = (lb - la) / G.B + 0.8;
+  G.t0 = c.currentTime + 3; G.score = 0; G.combo = 0; G.maxCombo = 0; G.res = { p: 0, g: 0, o: 0, m: 0 }; G.fx = []; G.used = new Map();
+  G.clickNext = -Math.ceil((3 * G.B) / (4 / S.song.beatType)) * (4 / S.song.beatType);
+  G.run = true; G.paused = false;
+  if (G.unsub) G.unsub(); G.unsub = mic.listen(gameFrame);
+  clearInterval(G.timer); G.timer = setInterval(gameTick, 25);
+  keepAwake(true); hud();
+}
+function gameTick() {
+  if (!G.run || G.paused || !G.click) return;
+  const now = getCtx().currentTime, step = 4 / S.song.beatType;
+  for (let k = 0; k < 32; k++) {
+    const tm = G.t0 + G.clickNext / G.B;
+    if (tm > now + 0.2 || G.clickNext / G.B > G.endT) break;
+    if (tm >= now - 0.01) { const abs = G.la + G.clickNext; click(tm, G.clickNext < 0 ? false : S.barSet.has(abs.toFixed(3)), 0.45); }
+    G.clickNext += step;
+  }
+}
+const JUDGE = { p: ['เพอร์เฟกต์', '#efc77e', 100], g: ['ดี', '#6fdc8c', 70], o: ['โอเค', '#5ec8ff', 40] };
+function gameFrame(fr) {
+  if (!G.run || G.paused) return;
+  if (fr.lastOnset < 0 || fr.time - fr.lastOnset > 0.3) return;
+  const ot = fr.lastOnset - G.latency - G.t0;
+  // one pluck belongs to one onset group: only notes (almost) as close in time as the nearest candidate
+  const cands = [];
+  for (const n of G.notes) {
+    if (n.time > ot + 0.28) break;
+    if (n.time >= ot - 0.28) cands.push(n);
+  }
+  if (!cands.length) return;
+  const near = Math.min(...cands.map((n) => Math.abs(n.time - ot)));
+  for (const n of cands) {
+    if (n.hit) continue;
+    if (Math.abs(n.time - ot) > near + 0.06) continue;
+    if (G.used.get(n.midi) === fr.lastOnset) continue;
+    if (!mic.hears(n.midi)) continue;
+    const d = Math.abs(n.time - ot);
+    const j = d < 0.1 ? 'p' : d < 0.2 ? 'g' : 'o';
+    n.hit = j; n.d = +(n.time - ot).toFixed(3); G.used.set(n.midi, fr.lastOnset); G.res[j]++;
+    G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+    G.score += JUDGE[j][2] * Math.min(4, 1 + Math.floor(G.combo / 10));
+    G.fx.push({ s: n.string, t: fr.time, txt: JUDGE[j][0], col: JUDGE[j][1] });
+    if (G.combo % 10 === 0) { const c = $('#g-combo'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+    hud();
+  }
+}
+function hud() {
+  $('#g-score').textContent = G.score.toLocaleString();
+  $('#g-combo').textContent = G.combo >= 2 ? `คอมโบ ${G.combo}  x${Math.min(4, 1 + Math.floor(G.combo / 10))}` : '';
+  const judged = G.res ? G.res.p + G.res.g + G.res.o + G.res.m : 0;
+  $('#g-acc').textContent = judged ? Math.round(((judged - G.res.m) / judged) * 100) + '%' : '';
+}
+function gameLoop() {
+  if (!G.on) return;
+  G.raf = requestAnimationFrame(gameLoop);
+  const cv = $('#gcv'); const { g, W: Wd, H } = fitCanvas(cv);
+  const now = getCtx().currentTime;
+  const gt = G.run ? (G.paused ? G.pauseAt : now) - G.t0 : -3;
+  if (G.run && !G.paused) {
+    for (const n of G.notes) { if (n.time > gt - 0.36) break; if (!n.hit) { n.hit = 'm'; G.res.m++; G.combo = 0; G.fx.push({ s: n.string, t: now, txt: 'พลาด', col: '#ff6b5b' }); hud(); } }
+    if (gt > G.endT) finishGame();
+  }
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0d0807'); bg.addColorStop(1, '#24160f');
+  g.fillStyle = bg; g.fillRect(0, 0, Wd, H);
+  const safeB = safeInset('bottom'), hudB = safeInset('top') + 70;
+  const laneW = Math.min(Wd / 6.6, 84), x0 = (Wd - laneW * 6) / 2, hitY = H - 120 - safeB, topY = hudB + 50, pxs = (hitY - topY) / 2.1;
+  const laneX = (s) => x0 + (6 - s) * laneW + laneW / 2; // string 6 on the left
+  for (let s = 6; s >= 1; s--) {
+    const x = laneX(s);
+    g.fillStyle = s % 2 ? 'rgba(255,255,255,.025)' : 'rgba(255,255,255,.045)'; g.fillRect(x - laneW / 2, hudB + 10, laneW, hitY - hudB + 30);
+    g.strokeStyle = STR_COL[s - 1] + '88'; g.lineWidth = 0.8 + s * 0.35; g.beginPath(); g.moveTo(x, hudB + 10); g.lineTo(x, hitY + 40); g.stroke();
+  }
+  g.fillStyle = '#efc77e33'; g.fillRect(x0 - 6, hitY - 3, laneW * 6 + 12, 6);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let s = 6; s >= 1; s--) {
+    const x = laneX(s);
+    g.strokeStyle = STR_COL[s - 1]; g.lineWidth = 3; g.beginPath(); g.arc(x, hitY, laneW * 0.32, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = STR_COL[s - 1]; g.font = '700 15px -apple-system,system-ui,sans-serif'; g.fillText(strName(s, S.song && S.song.tuning), x, hitY + laneW * 0.32 + 18);
+    g.fillStyle = '#8a7464'; g.font = '600 11px -apple-system,system-ui,sans-serif'; g.fillText('สาย ' + s, x, hitY + laneW * 0.32 + 36);
+  }
+  g.save(); g.beginPath(); g.rect(0, hudB + 10, Wd, H); g.clip();
+  for (const n of G.notes) {
+    const y = hitY - (n.time - gt) * pxs;
+    if (y < hudB - 40) break;
+    if (n.hit && n.hit !== 'm') continue;
+    const tailH = n.dur / G.B * pxs;
+    if (y - tailH > H) continue;
+    const x = laneX(n.string), col = STR_COL[n.string - 1], miss = n.hit === 'm';
+    if (tailH > 30) { g.fillStyle = col + (miss ? '18' : '40'); g.fillRect(x - 5, y - tailH, 10, tailH); }
+    const w = laneW * 0.78;
+    rrect(g, x - w / 2, y - 16, w, 32, 10); g.fillStyle = miss ? '#3a2a24' : col; g.fill();
+    g.fillStyle = miss ? '#8a7464' : '#1a0f0a'; g.font = '700 19px -apple-system,system-ui,sans-serif'; g.fillText(String(n.fret), x, y + 1);
+  }
+  g.restore();
+  G.fx = G.fx.filter((f) => now - f.t < 0.6);
+  for (const f of G.fx) {
+    const a = 1 - (now - f.t) / 0.6, x = laneX(f.s);
+    g.globalAlpha = a;
+    g.strokeStyle = f.col; g.lineWidth = 3; g.beginPath(); g.arc(x, hitY, laneW * 0.32 + (1 - a) * 26, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = f.col; g.font = '700 16px -apple-system,system-ui,sans-serif'; g.fillText(f.txt, clamp(x, 46, Wd - 46), hitY - 44 - (1 - a) * 30);
+    g.globalAlpha = 1;
+  }
+  if (G.run && G.notes.length) { g.fillStyle = '#33241e'; g.fillRect(16, hudB, Wd - 32, 4); g.fillStyle = '#efc77e'; g.fillRect(16, hudB, (Wd - 32) * clamp(gt / G.endT, 0, 1), 4); }
+  if (mic.on && mic.frame) { const h = clamp(Math.sqrt(mic.frame.rms) * 2.6, 0, 1) * (hitY - topY); g.fillStyle = '#6fdc8c88'; g.fillRect(Wd - 8, hitY - h, 4, h); }
+  if (G.run && gt < 0) { g.fillStyle = '#efc77e'; g.font = '700 96px -apple-system,system-ui,sans-serif'; g.fillText(String(Math.ceil(-gt)), Wd / 2, H * 0.42); g.font = '600 16px -apple-system,system-ui,sans-serif'; g.fillStyle = '#bfa996'; g.fillText('เตรียมดีด!', Wd / 2, H * 0.42 + 70); }
+}
+function finishGame() {
+  G.run = false; clearInterval(G.timer); if (G.unsub) G.unsub(); G.unsub = null; mic.stop(); keepAwake(false);
+  const r = G.res, total = G.notes.length || 1, hits = r.p + r.g + r.o;
+  const acc = Math.round((hits / total) * 100);
+  const stars = acc >= 95 ? 3 : acc >= 80 ? 2 : acc >= 60 ? 1 : 0;
+  const byM = {}; for (const n of G.notes) if (n.hit === 'm') byM[n.m + 1] = (byM[n.m + 1] || 0) + 1;
+  const worst = Object.entries(byM).sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => x[0]);
+  const rec = PR.record(S.entry.key, acc), isBest = rec.isBest;
+  const xp = hits * 2 + stars * 15;
+  PR.addXP(xp, 'เกม');
+  const msg = acc >= 95 ? 'สุดยอด! ลองเพิ่มความเร็วดู' : acc >= 80 ? 'ดีมาก! อีกนิดเดียว' : acc >= 60 ? 'กำลังดี ฝึกท่อนที่พลาดเพิ่ม' : 'ลองลดความเร็วแล้วเล่นใหม่';
+  gamePanel(`<div class="stars">${[0, 1, 2].map((k) => `<span class="s" style="animation-delay:${0.2 + k * 0.2}s">${k < stars ? '★' : '☆'}</span>`).join('')}</div><div class="big-num">${acc}%</div><p class="hint">${isBest ? 'สถิติใหม่! • ' : ''}${esc(msg)}</p><span class="xpchip">+${xp} XP</span>
+    <div class="grid3"><div>เพอร์เฟกต์<b>${r.p}</b></div><div>ดี / โอเค<b>${r.g} / ${r.o}</b></div><div>พลาด<b>${r.m}</b></div><div>คอมโบสูงสุด<b>${G.maxCombo}</b></div></div>
+    ${worst.length ? `<p class="hint" style="margin-bottom:12px">ห้องที่พลาดบ่อย: ${worst.join(', ')}</p>` : ''}
+    <div class="row"><button class="btn" id="gx" style="flex:1">กลับไปฝึก</button><button class="btn pri" id="gr" style="flex:1">เล่นอีกครั้ง</button></div>`);
+  $('#gx').onclick = closeGame; $('#gr').onclick = gameIntro;
+  fanfare(); if (stars >= 2) confetti(160);
+}
+function closeGame() {
+  G.on = false; G.run = false; clearInterval(G.timer); cancelAnimationFrame(G.raf);
+  if (G.unsub) G.unsub(); G.unsub = null; mic.stop(); keepAwake(false);
+  $('#game').classList.remove('on'); hidePanel();
+}
+$('#g-pause').addEventListener('click', () => {
+  if (!G.run) return;
+  G.paused = true; G.pauseAt = getCtx().currentTime;
+  gamePanel(`<h2>หยุดชั่วคราว</h2><div class="row" style="margin-top:14px"><button class="btn" id="gq" style="flex:1">ออก</button><button class="btn" id="gre" style="flex:1">เริ่มใหม่</button><button class="btn pri" id="gco" style="flex:1">เล่นต่อ</button></div>`);
+  $('#gq').onclick = closeGame;
+  $('#gre').onclick = () => { G.run = false; clearInterval(G.timer); gameIntro(); };
+  $('#gco').onclick = () => { const now = getCtx().currentTime; G.t0 += now - G.pauseAt + 1.5; G.paused = false; hidePanel(); };
+});
+
+// ================= TUNER =================
+const T = { on: false, lock: null, hist: [], unsub: null, last: 0, tun: LS.get('tun', 'E') === 'D' ? DROP_D : OPEN };
+function tunerStrings() { $('#t-strings').innerHTML = [6, 5, 4, 3, 2, 1].map((s) => `<button data-s="${s}" style="color:${STR_COL[s - 1]}"><b>${strName(s, T.tun)}</b><span>สาย ${s}</span></button>`).join(''); $('#t-std').classList.toggle('on', T.tun === OPEN); $('#t-dd').classList.toggle('on', T.tun !== OPEN); }
+tunerStrings();
+$('#t-std').addEventListener('click', () => { T.tun = OPEN; LS.set('tun', 'E'); tunerStrings(); tunerMarks(); });
+$('#t-dd').addEventListener('click', () => { T.tun = DROP_D; LS.set('tun', 'D'); tunerStrings(); tunerMarks(); });
+(() => { let h = ''; for (let c = -50; c <= 50; c += 10) { const a = ((c / 50) * 80 - 90) * Math.PI / 180; const r1 = 88, r2 = c % 50 === 0 ? 76 : 82; h += `<line x1="${100 + r1 * Math.cos(a)}" y1="${100 + r1 * Math.sin(a)}" x2="${100 + r2 * Math.cos(a)}" y2="${100 + r2 * Math.sin(a)}" stroke="#8a7464" stroke-width="1.5"/>`; } $('#ticks').innerHTML = h; })();
+function a4Show() { $('#a4').textContent = mic.a4; }
+mic.a4 = LS.get('a4', 440); a4Show();
+$('#a4m').addEventListener('click', () => { mic.a4 = clamp(mic.a4 - 1, 430, 450); LS.set('a4', mic.a4); a4Show(); });
+$('#a4p').addEventListener('click', () => { mic.a4 = clamp(mic.a4 + 1, 430, 450); LS.set('a4', mic.a4); a4Show(); });
+$('#t-auto').addEventListener('click', () => { T.lock = null; tunerMarks(); });
+$('#t-strings').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; {
+  const s = Number(b.dataset.s), c = unlockAudio();
+  T.lock = s; tunerMarks();
+  pluck(T.tun[s - 1] + 12 * Math.log2(mic.a4 / 440), c.currentTime + 0.02, 2.5, 0.6);
+} });
+function tunerMarks(hit) {
+  $('#t-auto').classList.toggle('on', T.lock == null);
+  $$('#t-strings button').forEach((b) => { const s = Number(b.dataset.s); b.classList.toggle('on', T.lock === s); b.classList.toggle('hit', hit === s); });
+}
+$('#t-go').addEventListener('click', async () => {
+  if (T.on) return tunerStop();
+  unlockAudio(); metroStop();
+  try { await mic.start(); } catch (e) { return micError(e); }
+  T.on = true; T.hist = []; T.unsub = mic.listen(tunerFrame);
+  $('#t-go').textContent = 'หยุด'; $('#t-state').textContent = 'ดีดสายได้เลย'; keepAwake(true);
+});
+function tunerStop() {
+  if (!T.on) return;
+  T.on = false; if (T.unsub) T.unsub(); T.unsub = null; mic.stop(); keepAwake(false);
+  $('#t-go').textContent = 'เริ่มจูน'; $('#t-state').innerHTML = '&nbsp;'; $('#t-note').textContent = '–'; $('#t-hz').innerHTML = '&nbsp;';
+  $('#needle').style.transform = 'rotate(0deg)'; tunerMarks();
+}
+function tunerFrame(fr) {
+  if (fr.f && fr.clarity > 0.85) {
+    T.hist.push(fr.midi); if (T.hist.length > 7) T.hist.shift(); T.last = fr.time;
+    const med = T.hist.slice().sort((a, b) => a - b)[T.hist.length >> 1];
+    let target, str = null;
+    if (T.lock) { target = T.tun[T.lock - 1]; str = T.lock; }
+    else {
+      let bi = 0; for (let i = 1; i < 6; i++) if (Math.abs(med - T.tun[i]) < Math.abs(med - T.tun[bi])) bi = i;
+      if (Math.abs(med - T.tun[bi]) < 2.5) { target = T.tun[bi]; str = bi + 1; } else target = Math.round(med);
+    }
+    const cents = clamp((med - target) * 100, -99, 99);
+    const nm = noteName(target);
+    $('#t-note').innerHTML = `${esc(nm.replace(/-?\d+$/, ''))}<small>${esc(nm.match(/-?\d+$/)[0])}</small>`;
+    $('#t-hz').textContent = `${(mic.a4 * Math.pow(2, (med - 69) / 12)).toFixed(1)} Hz • ${cents > 0 ? '+' : ''}${Math.round(cents)} เซนต์`;
+    $('#needle').style.transform = `rotate(${(clamp(cents, -50, 50) / 50) * 80}deg)`;
+    const st = $('#t-state');
+    if (Math.abs(cents) <= 5) { st.textContent = 'ตรงแล้ว ✓'; st.style.color = 'var(--ok)'; }
+    else if (cents < 0) { st.textContent = Math.abs(cents) > 50 ? 'ต่ำไปมาก — ขันให้ตึงขึ้น' : 'ต่ำไป — ขันให้ตึงขึ้นนิดหนึ่ง'; st.style.color = 'var(--spruce)'; }
+    else { st.textContent = cents > 50 ? 'สูงไปมาก — คลายสายลง' : 'สูงไป — คลายลงนิดหนึ่ง'; st.style.color = 'var(--bad)'; }
+    tunerMarks(Math.abs(cents) <= 5 ? str : null);
+    if (!T.lock) $$('#t-strings button').forEach((b) => b.classList.toggle('on', Number(b.dataset.s) === str));
+  } else if (fr.time - T.last > 1.5 && T.hist.length) {
+    T.hist = []; $('#t-state').textContent = 'ดีดสายได้เลย'; $('#t-state').style.color = ''; $('#needle').style.transform = 'rotate(0deg)';
+  }
+}
+
+// ================= METRONOME =================
+const M = { on: false, bpm: LS.get('mbpm', 80), sig: LS.get('msig', 4), next: 0, beat: 0, timer: 0, taps: [] };
+function tempoName(b) { return b < 60 ? 'Largo' : b < 66 ? 'Larghetto' : b < 76 ? 'Adagio' : b < 108 ? 'Andante' : b < 120 ? 'Moderato' : b < 168 ? 'Allegro' : b < 200 ? 'Presto' : 'Prestissimo'; }
+function metroUI() {
+  $('#m-bpm').textContent = M.bpm; $('#m-name').textContent = tempoName(M.bpm); $('#m-range').value = M.bpm;
+  $('#m-dots').innerHTML = Array.from({ length: M.sig }, (_, i) => `<i class="${i === 0 ? 'acc' : ''}"></i>`).join('');
+  $$('#m-sig button').forEach((b) => b.classList.toggle('on', Number(b.dataset.s) === M.sig));
+  $('#m-go').textContent = M.on ? 'หยุด' : 'เริ่ม';
+}
+function setBpm(v) { M.bpm = clamp(Math.round(v), 30, 240); LS.set('mbpm', M.bpm); metroUI(); }
+$$('[data-b]').forEach((b) => b.addEventListener('click', () => setBpm(M.bpm + Number(b.dataset.b))));
+$('#m-range').addEventListener('input', (e) => setBpm(Number(e.target.value)));
+$$('#m-sig button').forEach((b) => b.addEventListener('click', () => { M.sig = Number(b.dataset.s); M.beat = 0; LS.set('msig', M.sig); metroUI(); }));
+$('#m-tap').addEventListener('click', () => {
+  const t = performance.now(); M.taps = M.taps.filter((x) => t - x < 2500); M.taps.push(t);
+  if (M.taps.length >= 2) { const d = (M.taps[M.taps.length - 1] - M.taps[0]) / (M.taps.length - 1); setBpm(60000 / d); }
+});
+$('#m-go').addEventListener('click', () => (M.on ? metroStop() : metroStart()));
+function metroStart() {
+  const c = unlockAudio(); pause(); waitStop();
+  M.on = true; M.next = c.currentTime + 0.06; M.beat = 0;
+  clearInterval(M.timer);
+  M.timer = setInterval(() => {
+    const now = getCtx().currentTime;
+    while (M.next < now + 0.15) {
+      const b = M.beat, acc = b === 0;
+      click(M.next, acc, acc ? 0.8 : 0.6);
+      setTimeout(() => { if (!M.on) return; $$('#m-dots i').forEach((d, i) => d.classList.toggle('on', i === b)); }, Math.max(0, (M.next - now) * 1000));
+      M.next += 60 / M.bpm; M.beat = (M.beat + 1) % M.sig;
+    }
+  }, 25);
+  metroUI(); keepAwake(true);
+}
+function metroStop() { if (!M.on) return; M.on = false; clearInterval(M.timer); $$('#m-dots i').forEach((d) => d.classList.remove('on')); metroUI(); keepAwake(false); }
+metroUI();
+
+// ================= main loop & start =================
+function frame() { if (view === 'song' && S.song) drawTab(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); metroStop(); } });
+loadLibrary();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// hooks for automated tests
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.GP = { S, G, W, T, M, mic, PR, confetti, parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };
