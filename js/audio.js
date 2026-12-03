@@ -11,7 +11,7 @@ function setSession(type) {
 
 function build() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  setSession('playback'); // play even when the iPhone's silent switch is on (iOS 17+); set before creating the context
+  setSession(micActive ? 'play-and-record' : 'playback'); // play even when the iPhone's silent switch is on (iOS 17+); set before creating the context
   ctx = new AC({ latencyHint: 'interactive' });
   master = ctx.createGain();
   master.gain.value = 0.9;
@@ -129,13 +129,14 @@ export function click(when = 0, accent = false, vol = 0.7) {
 }
 
 // ---------- microphone ----------
+const MIN_RMS = 0.00015; // quietest input still analysed (the rest is judged against the measured room noise)
 export class Mic {
   constructor() {
     this.on = false; this.a4 = 440; this.listeners = new Set();
-    this.prevMag = null; this.fluxHist = []; this.lastOnset = -1; this.noise = 1e-4;
+    this.prevMag = null; this.fluxHist = []; this.lastOnset = -1; this.noise = 1e-4; this.sfHist = [];
   }
   async start() {
-    const c = getCtx();
+    let c = getCtx();
     if (this.on) return;
     if (this.testUrl) { // automated tests: feed a recording instead of the microphone
       const ab = await (await fetch(this.testUrl)).arrayBuffer();
@@ -145,9 +146,12 @@ export class Mic {
       return;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('เบราว์เซอร์นี้ใช้ไมค์ไม่ได้ (ต้องเปิดผ่าน https หรือเพิ่มลงหน้าจอโฮม)');
+    micActive = true; // so a rebuilt context keeps the recording session
     setSession('play-and-record');
     if (ctx.state !== 'running') { try { ctx.close(); } catch (e) { /* ignore */ } build(); ctx.resume().catch(() => {}); }
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+    catch (e) { micActive = false; setSession('playback'); throw e; }
+    c = getCtx(); // the context may have been rebuilt above
     this.attach(c.createMediaStreamSource(this.stream));
   }
   // also used by tests to feed recorded audio instead of the microphone
@@ -162,7 +166,7 @@ export class Mic {
     this.mag = new Float32Array(this.an.frequencyBinCount);
     this.ds = new Float32Array(this.an.fftSize / 2);
     this.binHz = c.sampleRate / this.an.fftSize;
-    this.on = true; micActive = true; this.prevMag = null; this.fluxHist = []; this.lastOnset = -1;
+    this.on = true; micActive = true; this.prevMag = null; this.fluxHist = []; this.lastOnset = -1; this.sfHist = []; this.sfInit = false; this.prevSf = 0; this.nInit = false;
     const loop = () => { if (!this.on) return; this.frame = this.analyze(); for (const fn of this.listeners) fn(this.frame); this.raf = requestAnimationFrame(loop); };
     this.raf = requestAnimationFrame(loop);
   }
@@ -199,21 +203,32 @@ export class Mic {
     const hist = this.fluxHist; hist.push(flux); if (hist.length > 45) hist.shift();
     const sorted = hist.slice().sort((a, b) => a - b);
     const med = sorted[Math.floor(sorted.length / 2)] || 0;
-    if (rms < this.noise * 3) this.noise = this.noise * 0.95 + rms * 0.05; else this.noise = Math.min(this.noise * 1.001, rms);
-    this.noise = Math.max(this.noise, 2e-5);
+    // room-noise level: drops at once to any quieter moment, creeps up only very slowly while you play
+    // (so it follows a quiet or a loud mic alike, without mistaking a long phrase for noise)
+    if (rms > 1e-6) { // ignore digital silence while the mic is still starting up
+      if (!this.nInit) { this.noise = rms; this.nInit = true; }
+      else if (rms < this.noise) this.noise = Math.max(rms, 5e-6); else this.noise *= 1.0003;
+    }
+    // pluck detection on a short (43 ms) window with log-magnitudes: fast, and works the same for a quiet
+    // or a loud guitar, even while earlier notes are still ringing
+    const sf = this.shortFlux(rms);
+    const sh = this.sfHist; sh.push(sf); if (sh.length > 40) sh.shift();
+    const sMed = sh.slice().sort((a, b) => a - b)[sh.length >> 1] || 0;
+    const thr = sMed * 1.5 + 0.035;
     let onset = false;
-    if (flux > med * 3 + 0.02 && rms > Math.max(0.004, this.noise * 4) && now - this.lastOnset > 0.08 && flux >= (this.prevFlux || 0)) {
+    if (sf > thr && (this.prevSf || 0) <= thr * 1.15 && rms > Math.max(MIN_RMS, this.noise * 2.5) && now - this.lastOnset > 0.07) {
       onset = true; this.lastOnset = now;
       if (!this.preMag) this.preMag = new Float32Array(mag.length);
       this.preMag.set(this.lastMag || mag); // spectrum just before this pluck
     }
     if (!this.lastMag) this.lastMag = new Float32Array(mag.length);
     this.lastMag.set(mag);
-    this.prevFlux = flux;
+    this.prevFlux = flux; this.prevSf = sf;
     // spectral floor for salience normalisation
     let fl = []; for (let k = k0; k < k1; k += 3) fl.push(mag[k]); fl.sort((a, b) => a - b);
     this.floor = Math.max(fl[Math.floor(fl.length / 2)] || 1e-7, 1e-7);
-    const pitch = rms > Math.max(0.003, this.noise * 3) ? this.yin() : { f: 0, clarity: 0 };
+    const pitch = rms > Math.max(MIN_RMS, this.noise * 3) ? this.yin() : { f: 0, clarity: 0 };
+    if (this.precise && pitch.f && pitch.clarity > 0.8) { const fr = this.refine(pitch.f); if (fr) pitch.f = fr; }
     return { time: now, rms, flux, onset, lastOnset: this.lastOnset, f: pitch.f, clarity: pitch.clarity, midi: pitch.f ? 69 + 12 * Math.log2(pitch.f / this.a4) : null };
   }
 
@@ -246,6 +261,60 @@ export class Mic {
     return { f: sr / better, clarity: 1 - dif[t] };
   }
 
+  // mean rise of the log-spectrum (60 Hz–5 kHz) of the newest 2048 samples since the previous frame
+  shortFlux(rms) {
+    const N = 2048, td = this.td, off = td.length - N;
+    if (!this.fre) {
+      this.fre = new Float32Array(N); this.fim = new Float32Array(N); this.win = new Float32Array(N);
+      for (let i = 0; i < N; i++) this.win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
+      this.rev = new Uint16Array(N); for (let i = 0, j = 0; i < N; i++) { this.rev[i] = j; let b = N >> 1; while (j & b) { j ^= b; b >>= 1; } j |= b; }
+      this.sfL = null; this.sfHist = [];
+    }
+    const re = this.fre, im = this.fim, rev = this.rev, w = this.win;
+    for (let i = 0; i < N; i++) { re[rev[i]] = td[off + i] * w[i]; im[rev[i]] = 0; }
+    for (let size = 2; size <= N; size <<= 1) {
+      const half = size >> 1, ang = (-2 * Math.PI) / size, wr = Math.cos(ang), wi = Math.sin(ang);
+      for (let st = 0; st < N; st += size) {
+        let cr = 1, ci = 0;
+        for (let k = 0; k < half; k++) {
+          const a = st + k, b = a + half, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+          const nc = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nc;
+        }
+      }
+    }
+    const sr = getCtx().sampleRate, k0 = Math.max(1, Math.floor((60 * N) / sr)), k1 = Math.floor((5000 * N) / sr);
+    const eps = Math.max(this.noise, 2e-6) * 24; // about the background-noise level of one bin
+    if (!this.sfL) this.sfL = new Float32Array(k1);
+    const L = this.sfL; let sum = 0;
+    for (let k = k0; k < k1; k++) {
+      const v = Math.log(Math.hypot(re[k], im[k]) + eps);
+      const d = v - L[k]; if (d > 0) sum += d; L[k] = v;
+    }
+    if (!this.sfInit) { this.sfInit = true; return 0; }
+    return sum / (k1 - k0);
+  }
+  // Tuner accuracy: re-measure the period at the full sample rate over the whole 170 ms buffer,
+  // after a gentle low-pass so the (slightly sharp) upper partials don't pull the reading.
+  refine(f) {
+    const sr = getCtx().sampleRate, td = this.td, n = td.length;
+    const x = this.lp || (this.lp = new Float32Array(n));
+    const a = Math.exp(-2 * Math.PI * Math.min(2.2 * f, 2000) / sr);
+    let y = 0; for (let i = 0; i < n; i++) { y = (1 - a) * td[i] + a * y; x[i] = y; }
+    y = 0; for (let i = n - 1; i >= 0; i--) { y = (1 - a) * x[i] + a * y; x[i] = y; } // zero-phase
+    const T = sr / f, lo = Math.max(2, Math.floor(T * 0.97)), hi = Math.ceil(T * 1.03) + 1;
+    const W = n - hi - 1; if (W < 2 * T) return 0;
+    const d = []; let best = Infinity, bi = -1;
+    for (let tau = lo - 1; tau <= hi + 1; tau++) {
+      let num = 0, den = 0;
+      for (let i = 0; i < W; i++) { const u = x[i], v = x[i + tau], q = u - v; num += q * q; den += u * u + v * v; }
+      const v = den > 0 ? num / den : 1; d.push(v);
+      if (tau >= lo && tau <= hi && v < best) { best = v; bi = tau; }
+    }
+    if (bi < 0 || best > 0.2) return 0;
+    const k = bi - (lo - 1), A = d[k - 1], B = d[k], C = d[k + 1], den = A + C - 2 * B;
+    return sr / (den > 0 ? bi + (A - C) / (2 * den) : bi);
+  }
   peak(f, mag = this.mag) {
     const bh = this.binHz;
     const c = f / bh, w = Math.max(1, (f * 0.018) / bh);
@@ -259,23 +328,42 @@ export class Mic {
     return { odd, even, all: odd + even };
   }
   // Is this note sounding right now? (works for single notes and chords)
-  hears(midi) {
+  // others: the other notes that should sound together with it (a chord) — they are not mistaken for errors
+  hears(midi, others) {
+    const has = (m) => !!others && others.includes(m);
     const fr = this.frame;
-    if (!fr || fr.rms < Math.max(0.003, this.noise * 3)) return false;
+    if (!fr || fr.rms < Math.max(MIN_RMS, this.noise * 3)) return false;
     if (fr.midi != null && fr.clarity > 0.75 && Math.abs(fr.midi - midi) < 0.5) return true;
-    const s = this.salience(midi);
-    const ratio = s.all / (this.floor * 6);
+    const s0 = this.salience(midi);
+    const ratio = s0.all / (this.floor * 6);
     if (ratio < 6) return false; // ~15 dB above floor
-    const up = this.salience(midi + 1).all, dn = this.salience(midi - 1).all;
-    if (s.all < 1.3 * Math.max(up, dn)) return false;
-    if (s.odd < 0.35 * s.even) return false; // probably the octave above
+    // judge the pitch on what this pluck added (spectrum now minus just before it), so notes that are
+    // still ringing from before (a bass, the previous chord) don't count against it
+    let M = this.mag;
+    if (this.preMag && fr.time - this.lastOnset < 0.5) {
+      if (this.dFor !== fr) { const d = this.dMag || (this.dMag = new Float32Array(this.mag.length)); for (let k = 0; k < d.length; k++) d[k] = Math.max(0, this.mag[k] - this.preMag[k]); this.dFor = fr; }
+      M = this.dMag;
+    }
+    const s = M === this.mag ? s0 : this.salience(midi, M);
+    // a semitone off? In a chord, compare only the two lowest partials: the upper ones of the
+    // other chord notes would otherwise make a neighbour look louder than it is
+    const chordy = !!others && others.length > 1;
+    // (for low notes start at a partial high enough that a semitone is at least ~2.5 FFT bins apart)
+    const h0 = Math.max(1, Math.ceil((2.5 * this.binHz) / (0.0595 * midiToFreq(midi, this.a4))));
+    const parts = chordy ? others.filter((o) => o !== midi).flatMap((o) => { const fo = midiToFreq(o, this.a4); return [1, 2, 3, 4, 5, 6, 7, 8].map((h) => h * fo); }) : [];
+    const taken = (fq) => parts.some((p) => Math.abs(p / fq - 1) < 0.02); // that partial belongs to another chord note
+    const low2 = (m, nb) => { const f = midiToFreq(m, this.a4); let v = 0; for (const h of [h0, h0 + 1]) if (!(nb && taken(h * f))) v += this.peak(h * f, M); return v; };
+    const up = chordy ? low2(midi + 1, true) : this.salience(midi + 1, M).all, dn = chordy ? low2(midi - 1, true) : this.salience(midi - 1, M).all;
+    const me = chordy ? low2(midi) : s.all;
+    if (me < 1.3 * Math.max(has(midi + 1) ? 0 : up, has(midi - 1) ? 0 : dn)) return false;
+    if (s.odd < 0.35 * s.even && !has(midi + 12)) return false; // probably the octave above
     const f0 = midiToFreq(midi, this.a4);
-    const sub = this.peak(f0 * 0.5) + this.peak(f0 * 1.5) + this.peak(f0 * 2.5);
-    if (sub > 0.6 * s.odd && midi - 12 >= 40) return false; // probably the octave below
+    const sub = this.peak(f0 * 0.5, M) + this.peak(f0 * 1.5, M) + this.peak(f0 * 2.5, M);
+    if (sub > 0.6 * s.odd && midi - 12 >= 40 && !has(midi - 12) && !has(midi - 19) && !has(midi - 24)) return false; // probably the octave below
     // must be newly plucked: louder than just before the last onset (ignores notes still ringing)
     if (this.preMag && this.frame.time - this.lastOnset < 0.5) {
       const pre = this.salience(midi, this.preMag).all;
-      if (s.all < 1.25 * pre) return false;
+      if (s0.all < 1.25 * pre) return false;
     }
     return true;
   }

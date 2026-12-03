@@ -611,7 +611,8 @@ function waitFrame(fr) {
   $('#w-heard').innerHTML = `ดีด <span style="color:var(--spruce)">${esc(want)}</span> <span class="hint">ได้ยิน ${esc(heardName)}</span>`;
   if (fr.time < W.act) return;
   if (fr.lastOnset >= W.act - 0.03 && fr.time - fr.lastOnset < 0.45) {
-    for (const n of g.notes) if (!W.heard.has(n.id) && mic.hears(n.midi)) W.heard.add(n.id);
+    const all = g.notes.map((x) => x.midi);
+    for (const n of g.notes) if (!W.heard.has(n.id) && mic.hears(n.midi, all)) W.heard.add(n.id);
   }
   const need = g.notes.length <= 1 ? 1 : Math.ceil(g.notes.length * 0.6);
   if (W.heard.size >= need) { W.done++; PR.addXP(1); BURST.push({ t: getCtx().currentTime, strings: g.notes.map((n) => n.string) }); $('#tabwrap').classList.add('ok'); setTimeout(() => $('#tabwrap').classList.remove('ok'), 160); W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; setTimeout(() => W.on && waitTarget(), 0); W.act = fr.time + 10; }
@@ -710,11 +711,12 @@ function gameFrame(fr) {
   }
   if (!cands.length) return;
   const near = Math.min(...cands.map((n) => Math.abs(n.time - ot)));
+  const chord = cands.filter((n) => Math.abs(Math.abs(n.time - ot) - near) <= 0.06).map((n) => n.midi);
   for (const n of cands) {
     if (n.hit) continue;
     if (Math.abs(n.time - ot) > near + 0.06) continue;
     if (G.used.get(n.midi) === fr.lastOnset) continue;
-    if (!mic.hears(n.midi)) continue;
+    if (!mic.hears(n.midi, chord)) continue;
     const d = Math.abs(n.time - ot);
     const j = d < 0.1 ? 'p' : d < 0.2 ? 'g' : 'o';
     n.hit = j; n.d = +(n.time - ot).toFixed(3); G.used.set(n.midi, fr.lastOnset); G.res[j]++;
@@ -841,20 +843,25 @@ function tunerMarks(hit) {
 $('#t-go').addEventListener('click', async () => {
   if (T.on) return tunerStop();
   unlockAudio(); metroStop();
-  try { await mic.start(); } catch (e) { return micError(e); }
-  T.on = true; T.hist = []; T.unsub = mic.listen(tunerFrame);
+  mic.precise = true;
+  try { await mic.start(); } catch (e) { mic.precise = false; return micError(e); }
+  T.on = true; T.hist = []; T.sm = null; T.unsub = mic.listen(tunerFrame);
   $('#t-go').textContent = 'หยุด'; $('#t-state').textContent = 'ดีดสายได้เลย'; keepAwake(true);
 });
 function tunerStop() {
   if (!T.on) return;
-  T.on = false; if (T.unsub) T.unsub(); T.unsub = null; mic.stop(); keepAwake(false);
+  T.on = false; if (T.unsub) T.unsub(); T.unsub = null; mic.stop(); mic.precise = false; keepAwake(false);
   $('#t-go').textContent = 'เริ่มจูน'; $('#t-state').innerHTML = '&nbsp;'; $('#t-note').textContent = '–'; $('#t-hz').innerHTML = '&nbsp;';
   $('#needle').style.transform = 'rotate(0deg)'; tunerMarks();
 }
 function tunerFrame(fr) {
-  if (fr.f && fr.clarity > 0.85) {
-    T.hist.push(fr.midi); if (T.hist.length > 7) T.hist.shift(); T.last = fr.time;
-    const med = T.hist.slice().sort((a, b) => a - b)[T.hist.length >> 1];
+  // skip the first moment after a pluck: the string sounds sharp and noisy right at the attack
+  if (fr.f && fr.clarity > 0.85 && fr.time - fr.lastOnset > 0.12) {
+    T.hist.push(fr.midi); if (T.hist.length > 9) T.hist.shift(); T.last = fr.time;
+    const m9 = T.hist.slice().sort((a, b) => a - b)[T.hist.length >> 1];
+    // steady needle: median of the last frames, then ease towards it (jump straight away for a new note)
+    T.sm = T.sm == null || Math.abs(m9 - T.sm) > 0.4 ? m9 : T.sm + 0.2 * (m9 - T.sm);
+    const med = T.sm;
     let target, str = null;
     if (T.lock) { target = T.tun[T.lock - 1]; str = T.lock; }
     else {
@@ -873,7 +880,7 @@ function tunerFrame(fr) {
     tunerMarks(Math.abs(cents) <= 5 ? str : null);
     if (!T.lock) $$('#t-strings button').forEach((b) => b.classList.toggle('on', Number(b.dataset.s) === str));
   } else if (fr.time - T.last > 1.5 && T.hist.length) {
-    T.hist = []; $('#t-state').textContent = 'ดีดสายได้เลย'; $('#t-state').style.color = ''; $('#needle').style.transform = 'rotate(0deg)';
+    T.hist = []; T.sm = null; $('#t-state').textContent = 'ดีดสายได้เลย'; $('#t-state').style.color = ''; $('#needle').style.transform = 'rotate(0deg)';
   }
 }
 
@@ -921,4 +928,4 @@ loadLibrary();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // hooks for automated tests
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.GP = { S, G, W, T, M, mic, PR, confetti, suspend: () => getCtx().suspend(), flash, lat: () => Math.round((getCtx().currentTime - heardNow()) * 1000), ct: () => { const c = getCtx().currentTime, s = P.segs; let g = s[0]; for (const x of s) if (x.time0 <= c) g = x; return g.beat0 + (c - g.time0) * bps(); }, parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.GP = { S, G, W, T, M, mic, PR, now: audioNow, confetti, suspend: () => getCtx().suspend(), flash, lat: () => Math.round((getCtx().currentTime - heardNow()) * 1000), ct: () => { const c = getCtx().currentTime, s = P.segs; let g = s[0]; for (const x of s) if (x.time0 <= c) g = x; return g.beat0 + (c - g.time0) * bps(); }, parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };
