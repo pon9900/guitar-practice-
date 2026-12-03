@@ -216,7 +216,7 @@ export class Mic {
     const sMed = sh.slice().sort((a, b) => a - b)[sh.length >> 1] || 0;
     const thr = sMed * 1.5 + 0.035;
     let onset = false;
-    if (sf > thr && (this.prevSf || 0) <= thr * 1.15 && rms > Math.max(MIN_RMS, this.noise * 2.5) && now - this.lastOnset > 0.07) {
+    if (sf > thr && (this.prevSf || 0) <= thr * 1.15 && rms > MIN_RMS && now - this.lastOnset > 0.07) {
       onset = true; this.lastOnset = now;
       if (!this.preMag) this.preMag = new Float32Array(mag.length);
       this.preMag.set(this.lastMag || mag); // spectrum just before this pluck
@@ -227,8 +227,9 @@ export class Mic {
     // spectral floor for salience normalisation
     let fl = []; for (let k = k0; k < k1; k += 3) fl.push(mag[k]); fl.sort((a, b) => a - b);
     this.floor = Math.max(fl[Math.floor(fl.length / 2)] || 1e-7, 1e-7);
-    const pitch = rms > Math.max(MIN_RMS, this.noise * 3) ? this.yin() : { f: 0, clarity: 0 };
+    const pitch = rms > MIN_RMS && (rms > this.noise * 2 || now - this.lastOnset < 1.5) ? this.yin() : { f: 0, clarity: 0 };
     if (this.precise && pitch.f && pitch.clarity > 0.8) { const fr = this.refine(pitch.f); if (fr) pitch.f = fr; }
+    const ph = this.pHist || (this.pHist = []); ph.push([now, pitch.f && pitch.clarity > 0.8 ? 69 + 12 * Math.log2(pitch.f / this.a4) : null]); if (ph.length > 12) ph.shift();
     return { time: now, rms, flux, onset, lastOnset: this.lastOnset, f: pitch.f, clarity: pitch.clarity, midi: pitch.f ? 69 + 12 * Math.log2(pitch.f / this.a4) : null };
   }
 
@@ -332,21 +333,43 @@ export class Mic {
   hears(midi, others) {
     const has = (m) => !!others && others.includes(m);
     const fr = this.frame;
-    if (!fr || fr.rms < Math.max(MIN_RMS, this.noise * 3)) return false;
-    if (fr.midi != null && fr.clarity > 0.75 && Math.abs(fr.midi - midi) < 0.5) return true;
-    const s0 = this.salience(midi);
-    const ratio = s0.all / (this.floor * 6);
-    if (ratio < 6) return false; // ~15 dB above floor
-    // judge the pitch on what this pluck added (spectrum now minus just before it), so notes that are
-    // still ringing from before (a bass, the previous chord) don't count against it
-    let M = this.mag;
-    if (this.preMag && fr.time - this.lastOnset < 0.5) {
-      if (this.dFor !== fr) { const d = this.dMag || (this.dMag = new Float32Array(this.mag.length)); for (let k = 0; k < d.length; k++) d[k] = Math.max(0, this.mag[k] - this.preMag[k]); this.dFor = fr; }
-      M = this.dMag;
+    if (!fr || fr.rms < MIN_RMS) return false;
+    const fresh = this.preMag && fr.time - this.lastOnset < 0.5;
+    // must be newly plucked: louder than just before the last onset (a note still ringing doesn't count)
+    if (fresh && this.salience(midi).all < 1.25 * this.salience(midi, this.preMag).all) return false;
+    // a string keeps sounding; a knock on the body dies within a few hundredths of a second
+    if (fresh && fr.time - this.lastOnset < 0.05) return false;
+    // a string holds its pitch; a voice slides around
+    { const ps = (this.pHist || []).filter((q) => q[0] > this.lastOnset + 0.06 && q[1] != null && Math.abs(q[1] - midi) < 1).map((q) => q[1]);
+      if (ps.length >= 3 && Math.max(...ps) - Math.min(...ps) > 0.45) return false;
     }
-    const s = M === this.mag ? s0 : this.salience(midi, M);
-    // a semitone off? In a chord, compare only the two lowest partials: the upper ones of the
-    // other chord notes would otherwise make a neighbour look louder than it is
+    const s0 = this.salience(midi);
+    if (s0.all / (this.floor * 6) < 6) return false; // ~15 dB above floor
+    // judge the pitch on what this pluck added (spectrum now minus just before it), so notes that are
+    // still ringing from before (a bass, the previous chord) don't count for or against it
+    let M = this.mag, s = s0;
+    if (fresh) {
+      if (this.dFor !== fr) { const d = this.dMag || (this.dMag = new Float32Array(this.mag.length)); for (let k = 0; k < d.length; k++) d[k] = Math.max(0, this.mag[k] - this.preMag[k]); this.dFor = fr; }
+      M = this.dMag; s = this.salience(midi, M);
+      if (s.all < 0.2 * s0.all) return false; // this pluck itself must carry the note
+      const fl = []; for (let k = Math.floor(70 / this.binHz); k < Math.floor(3000 / this.binHz); k += 3) fl.push(M[k]); fl.sort((a, b) => a - b);
+      const dFloor = Math.max(fl[fl.length >> 1] || 1e-9, 1e-9);
+      if (s.all < dFloor * 6 * 4) return false;
+      // a plucked string has several partials; a thump on the body is a single tone
+      const f1 = midiToFreq(midi, this.a4); let np = 0;
+      for (let h = 1; h <= 6; h++) if (this.peak(h * f1, M) > dFloor * 8) np++;
+      if (np < 2) return false;
+    }
+    if (fr.midi != null && fr.clarity > 0.75 && Math.abs(fr.midi - midi) < 0.5) return true;
+    // a clear single pitch with a different note name (not just another octave) = the wrong note
+    if (fr.midi != null && fr.clarity > 0.85) {
+      const pcOff = (m) => { const d = (((fr.midi - m) % 12) + 12) % 12; return Math.min(d, 12 - d); };
+      // …unless that pitch was already ringing before this pluck (a long low note under a melody)
+      const ym = Math.round(fr.midi), ringing = this.preMag && this.salience(ym, this.preMag).all > 0.6 * this.salience(ym).all;
+      if (!ringing && pcOff(midi) > 0.5 && !(others && others.some((o) => o !== midi && pcOff(o) <= 0.5))) return false;
+    }
+    // a semitone off? In a chord, compare only two low partials: the upper ones of the other chord
+    // notes would otherwise make a neighbour look louder than it is
     const chordy = !!others && others.length > 1;
     // (for low notes start at a partial high enough that a semitone is at least ~2.5 FFT bins apart)
     const h0 = Math.max(1, Math.ceil((2.5 * this.binHz) / (0.0595 * midiToFreq(midi, this.a4))));
@@ -355,17 +378,17 @@ export class Mic {
     const low2 = (m, nb) => { const f = midiToFreq(m, this.a4); let v = 0; for (const h of [h0, h0 + 1]) if (!(nb && taken(h * f))) v += this.peak(h * f, M); return v; };
     const up = chordy ? low2(midi + 1, true) : this.salience(midi + 1, M).all, dn = chordy ? low2(midi - 1, true) : this.salience(midi - 1, M).all;
     const me = chordy ? low2(midi) : s.all;
+    // must be a tone (energy on the partials, not in between): knocks, taps and noise are spread evenly
+    { const f = midiToFreq(midi, this.a4); let on = 0, off = 0;
+      for (let h = 1; h <= 5; h++) { on += this.peak(h * f, M); const mid = (h + 0.5) * f; if (!taken(mid)) off += this.peak(mid, M); }
+      if (on < 2 * off) return false; }
     if (me < 1.3 * Math.max(has(midi + 1) ? 0 : up, has(midi - 1) ? 0 : dn)) return false;
     if (s.odd < 0.35 * s.even && !has(midi + 12)) return false; // probably the octave above
     const f0 = midiToFreq(midi, this.a4);
     const sub = this.peak(f0 * 0.5, M) + this.peak(f0 * 1.5, M) + this.peak(f0 * 2.5, M);
     if (sub > 0.6 * s.odd && midi - 12 >= 40 && !has(midi - 12) && !has(midi - 19) && !has(midi - 24)) return false; // probably the octave below
-    // must be newly plucked: louder than just before the last onset (ignores notes still ringing)
-    if (this.preMag && this.frame.time - this.lastOnset < 0.5) {
-      const pre = this.salience(midi, this.preMag).all;
-      if (s0.all < 1.25 * pre) return false;
-    }
     return true;
   }
+
 }
 export const mic = new Mic();
