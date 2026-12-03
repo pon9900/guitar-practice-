@@ -122,4 +122,27 @@
 
 เพลงที่มีคำว่า "ทำนอง+เบส" ดึงทำนองกับเสียงเบสจากโน้ตต้นฉบับ แล้วเรียบเรียงใหม่ให้เล่นบนกีตาร์ได้ (บางเพลงย้ายคีย์ให้เล่นง่ายขึ้น)
 
+## หมวดย้อนรอยประวัติศาสตร์
+
+| เพลง | ผู้แต่ง | ปี | ที่มาโน้ต |
+|---|---|---|---|
+| Seikilos Epitaph | ไม่ทราบผู้แต่ง (กรีกโบราณ) | ราว ค.ศ. 100 | ถอดจากอักษรดนตรีกรีกโบราณ (ฉบับถอดโน้ตจาก thesession.org) |
+| Sumer Is Icumen In | ไม่ทราบผู้แต่ง (อังกฤษ) | ราว ค.ศ. 1260 | ทำนองจากต้นฉบับ Harley MS 978 (ฉบับ ABC ของ cunnan.lochac.sca.org) |
+| Angnel son biancho (ทำนอง+เบส) | Giovanni da Firenze | ราว ค.ศ. 1350 | music21 corpus (Trecento) |
+| Mille regrets (ทำนอง+เบส) | Josquin des Prez | ราว ค.ศ. 1520 | music21 corpus |
+| Pavana No.2 | Luis Milán | ค.ศ. 1536 | Mutopia Project — jeff covey <jeff.covey@pobox.com> (Public Domain) |
+| O nata lux (ทำนอง+เบส) | Thomas Tallis | ค.ศ. 1575 | Mutopia Project — David Wake (Public Domain) |
+| Greensleeves | เพลงพื้นบ้านอังกฤษ | ราว ค.ศ. 1580 | แบบฝึกหัดในแอป |
+| Belle qui tiens ma vie (ทำนอง+เบส) | Thoinot Arbeau | ค.ศ. 1589 | Mutopia Project — Peter Chubb (Public Domain) |
+| Come Again (ทำนอง+เบส) | John Dowland | ค.ศ. 1597 | Mutopia Project — Peter Chubb (Public Domain) |
+| O Mistress Mine (ทำนอง+เบส) | Thomas Morley | ค.ศ. 1599 | Mutopia Project — Ariel Barton (Public Domain) |
+| Kemp's Jig | ไม่ทราบผู้แต่ง (อังกฤษ) | ราว ค.ศ. 1600 | Playford, The English Dancing Master (1651) |
+| The Silver Swan (ทำนอง+เบส) | Orlando Gibbons | ค.ศ. 1612 | Mutopia Project — Peter Chubb (Public Domain) |
+| Preludio | Gaspar Sanz | ค.ศ. 1674 | Mutopia Project — Stan Sanderson (Public Domain) |
+| Bourrée in E minor (BWV 996) | J. S. Bach | ราว ค.ศ. 1710 | Mutopia Project — Rudy Matela (Public Domain) |
+| Andantino | Fernando Sor | ราว ค.ศ. 1820 | Mutopia Project — Louie van Bommel (CC BY-SA) |
+| Op.50 No.1 | Mauro Giuliani | ค.ศ. 1813 | Mutopia Project — Stephen Rhen (CC BY) |
+| Romance (Spanish Romance) | ไม่ทราบผู้แต่ง | ศตวรรษที่ 19 | Mutopia Project — jeff covey (CC BY-SA) |
+| Adelita | Francisco Tárrega | ค.ศ. 1902 | Mutopia Project — Stewart Holmes (CC BY-SA) |
+
 แบบฝึกหัดสเกล เพนทาโทนิก คอร์ด และอาร์เปจจิโอ สร้างขึ้นใหม่สำหรับแอปนี้
