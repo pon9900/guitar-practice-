@@ -1,6 +1,6 @@
 // app.js — UI for the classical guitar practice app
 import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js';
-import { getCtx, unlockAudio, pluck, click, mic } from './audio.js';
+import { getCtx, unlockAudio, pluck, click, mic, now as audioNow, audioRunning } from './audio.js';
 import * as PR from './progress.js';
 
 const $ = (s) => document.querySelector(s);
@@ -339,6 +339,8 @@ function play(withCount = S.count) {
   S.playing = true;
   clearInterval(P.timer); P.timer = setInterval(tick, 25); tick();
   setPlayIcon(); keepAwake(true);
+  clearTimeout(P.watch);
+  P.watch = setTimeout(() => { if (S.playing && !audioRunning()) { pause(); toast('เปิดเสียงไม่สำเร็จ แตะ ▶ อีกครั้ง (ถ้ายังไม่ได้ ให้ปิดแอปแล้วเปิดใหม่)', 4500); } }, 1200);
 }
 function tick() {
   const c = getCtx(), now = c.currentTime, hz = now + 0.25, song = S.song, [la, lb] = loopRange(), B = bps(), step = 4 / song.beatType;
@@ -451,7 +453,7 @@ tw.addEventListener('pointerup', endDrag); tw.addEventListener('pointercancel', 
 function drawTab() {
   const cv = $('#tab');
   const { g, W: Wd, H } = fitCanvas(cv);
-  const song = S.song, now = getCtx().currentTime;
+  const song = S.song, now = audioNow();
   let beat = S.beat, countIn = 0;
   if (S.playing) {
     if (now < P.segs[0].time0) { beat = P.segs[0].beat0; countIn = Math.ceil(((P.segs[0].time0 - now) * bps()) / (4 / song.beatType)); }
@@ -653,7 +655,7 @@ async function startGame() {
   G.B = (S.song.bpm * G.speed) / 60; G.la = la;
   G.notes = S.song.notes.filter((n) => n.t >= la - 1e-6 && n.t < lb - 1e-6).map((n) => ({ ...n, time: (n.t - la) / G.B, hit: null, m: measureAt(n.t) }));
   G.endT = (lb - la) / G.B + 0.8;
-  G.t0 = c.currentTime + 3; G.score = 0; G.combo = 0; G.maxCombo = 0; G.res = { p: 0, g: 0, o: 0, m: 0 }; G.fx = []; G.used = new Map();
+  G.t0 = getCtx().currentTime + 3; G.score = 0; G.combo = 0; G.maxCombo = 0; G.res = { p: 0, g: 0, o: 0, m: 0 }; G.fx = []; G.used = new Map();
   G.clickNext = -Math.ceil((3 * G.B) / (4 / S.song.beatType)) * (4 / S.song.beatType);
   G.run = true; G.paused = false;
   if (G.unsub) G.unsub(); G.unsub = mic.listen(gameFrame);
@@ -708,7 +710,7 @@ function gameLoop() {
   if (!G.on) return;
   G.raf = requestAnimationFrame(gameLoop);
   const cv = $('#gcv'); const { g, W: Wd, H } = fitCanvas(cv);
-  const now = getCtx().currentTime;
+  const now = audioNow();
   const gt = G.run ? (G.paused ? G.pauseAt : now) - G.t0 : -3;
   if (G.run && !G.paused) {
     for (const n of G.notes) { if (n.time > gt - 0.36) break; if (!n.hit) { n.hit = 'm'; G.res.m++; G.combo = 0; G.fx.push({ s: n.string, t: now, txt: 'พลาด', col: '#ff6b5b' }); hud(); } }
@@ -894,4 +896,4 @@ loadLibrary();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // hooks for automated tests
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.GP = { S, G, W, T, M, mic, PR, confetti, parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.GP = { S, G, W, T, M, mic, PR, confetti, suspend: () => getCtx().suspend(), parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };

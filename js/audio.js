@@ -2,36 +2,50 @@
 import { midiToFreq } from './music.js';
 
 let ctx = null, master = null;
+const cache = new Map();
+let noiseBuf = null;
 
 function setSession(type) {
   try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* not supported */ }
 }
 
+function build() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  setSession('playback'); // play even when the iPhone's silent switch is on (iOS 17+); set before creating the context
+  ctx = new AC({ latencyHint: 'interactive' });
+  master = ctx.createGain();
+  master.gain.value = 0.9;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -12; comp.ratio.value = 4;
+  master.connect(comp).connect(ctx.destination);
+  cache.clear(); noiseBuf = null;
+}
 export function getCtx() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    ctx = new AC({ latencyHint: 'interactive' });
-    master = ctx.createGain();
-    master.gain.value = 0.9;
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -12; comp.ratio.value = 4;
-    master.connect(comp).connect(ctx.destination);
-    setSession('playback');
-  }
-  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  if (!ctx || ctx.state === 'closed') build();
   return ctx;
 }
+// current audio clock without creating a context (safe to call from drawing loops)
+export function now() { return ctx ? ctx.currentTime : 0; }
+export function audioRunning() { return !!ctx && ctx.state === 'running'; }
 
-// Call inside a tap handler (iOS needs a user gesture to start sound)
+// Call inside a tap handler. iOS only starts sound from a tap, and a context that was
+// suspended or "interrupted" (screen lock, phone call, another app, microphone use)
+// often never resumes, so we replace it with a fresh one created inside this tap.
 export function unlockAudio() {
-  const c = getCtx();
+  if (!ctx || ctx.state === 'closed') build();
+  else if (ctx.state !== 'running' && !micActive) {
+    try { ctx.close(); } catch (e) { /* ignore */ }
+    build();
+  }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  const c = ctx;
   const b = c.createBuffer(1, 1, c.sampleRate);
   const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start();
   return c;
 }
+let micActive = false;
 
 // ---------- plucked string (Karplus–Strong) ----------
-const cache = new Map();
 function pluckBuffer(midi) {
   const c = getCtx();
   if (cache.has(midi)) return cache.get(midi);
@@ -79,7 +93,6 @@ export function pluck(midi, when = 0, dur = 1, vel = 0.5) {
   return src;
 }
 
-let noiseBuf = null;
 export function click(when = 0, accent = false, vol = 0.7) {
   const c = getCtx();
   if (!noiseBuf) {
@@ -113,6 +126,7 @@ export class Mic {
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('เบราว์เซอร์นี้ใช้ไมค์ไม่ได้ (ต้องเปิดผ่าน https หรือเพิ่มลงหน้าจอโฮม)');
     setSession('play-and-record');
+    if (ctx.state !== 'running') { try { ctx.close(); } catch (e) { /* ignore */ } build(); ctx.resume().catch(() => {}); }
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     this.attach(c.createMediaStreamSource(this.stream));
   }
@@ -128,12 +142,12 @@ export class Mic {
     this.mag = new Float32Array(this.an.frequencyBinCount);
     this.ds = new Float32Array(this.an.fftSize / 2);
     this.binHz = c.sampleRate / this.an.fftSize;
-    this.on = true; this.prevMag = null; this.fluxHist = []; this.lastOnset = -1;
+    this.on = true; micActive = true; this.prevMag = null; this.fluxHist = []; this.lastOnset = -1;
     const loop = () => { if (!this.on) return; this.frame = this.analyze(); for (const fn of this.listeners) fn(this.frame); this.raf = requestAnimationFrame(loop); };
     this.raf = requestAnimationFrame(loop);
   }
   stop() {
-    this.on = false; cancelAnimationFrame(this.raf);
+    this.on = false; micActive = false; cancelAnimationFrame(this.raf);
     try { this.src && this.src.disconnect(); } catch (e) {}
     try { this.testSrc && this.testSrc.stop(); } catch (e) {}
     this.testSrc = null;
