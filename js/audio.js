@@ -27,6 +27,24 @@ export function getCtx() {
 // current audio clock without creating a context (safe to call from drawing loops)
 export function now() { return ctx ? ctx.currentTime : 0; }
 export function audioRunning() { return !!ctx && ctx.state === 'running'; }
+// Time of the sound reaching the speaker right now (for drawing). currentTime runs ahead of what is heard
+// and on iPhone advances in coarse steps, so interpolate the output timestamp with the display clock.
+let lastHeard = 0, lastCtx = null;
+export function heardNow() {
+  if (!ctx) return 0;
+  const cur = ctx.currentTime;
+  let t = NaN;
+  if (ctx.getOutputTimestamp) {
+    const ts = ctx.getOutputTimestamp();
+    if (ts && ts.contextTime > 0 && ts.performanceTime > 0) t = ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
+  }
+  if (!(t > 0)) t = cur - (ctx.outputLatency || 0) - (ctx.baseLatency || 0);
+  t = Math.min(t, cur + 0.02);
+  if (ctx.state !== 'running') t = Math.min(t, cur);
+  if (lastCtx === ctx && t < lastHeard && lastHeard - t < 0.15) t = lastHeard;
+  lastCtx = ctx; lastHeard = t;
+  return t;
+}
 
 // Call inside a tap handler. iOS only starts sound from a tap, and a context that was
 // suspended or "interrupted" (screen lock, phone call, another app, microphone use)
@@ -78,6 +96,8 @@ function pluckBuffer(midi) {
   return buf;
 }
 
+// build note sounds ahead of time, one per call, so playback never stalls the screen
+export function warmPluck(midi) { if (ctx && !cache.has(midi)) pluckBuffer(midi); }
 export function pluck(midi, when = 0, dur = 1, vel = 0.5) {
   const c = getCtx();
   const t = Math.max(when, c.currentTime);

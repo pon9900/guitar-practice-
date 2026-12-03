@@ -1,6 +1,6 @@
 // app.js — UI for the classical guitar practice app
 import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js';
-import { getCtx, unlockAudio, pluck, click, mic, now as audioNow, audioRunning } from './audio.js';
+import { getCtx, unlockAudio, pluck, click, mic, now as audioNow, audioRunning, heardNow, warmPluck } from './audio.js';
 import * as PR from './progress.js';
 
 const $ = (s) => document.querySelector(s);
@@ -56,8 +56,8 @@ async function keepAwake(on) {
     if (!on && wake) { await wake.release(); wake = null; }
   } catch (e) { wake = null; }
 }
-function fitCanvas(cv) {
-  const r = cv.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
+function fitCanvas(cv, maxDpr = 3) {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
   const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -286,6 +286,8 @@ async function openSong(entry) {
   if (cfg.la != null && cfg.la < song.measures.length) S.la = cfg.la;
   if (cfg.lb != null && cfg.lb < song.measures.length && cfg.lb >= S.la) S.lb = cfg.lb;
   S.barSet = new Set(song.measures.map((m) => m.t.toFixed(3)));
+  { const lastOn = {}; for (let i = song.notes.length - 1; i >= 0; i--) { const n = song.notes[i], nx = lastOn[n.string]; n.ring = nx != null && nx > n.t + 1e-6 ? Math.min(n.dur, nx - n.t) : n.dur; if (!(nx != null && Math.abs(nx - n.t) < 1e-6)) lastOn[n.string] = n.t; } }
+  FB.key = '';
   const groups = onsetGroups(song.notes);
   let minIoi = 1;
   for (let i = 1; i < groups.length; i++) { const d = groups[i].t - groups[i - 1].t; if (d > 0.01 && d < minIoi) minIoi = d; }
@@ -338,6 +340,7 @@ function play(withCount = S.count) {
   P.idx = firstIdx(start); P.clickNext = Math.ceil(start / step - 1e-6) * step; P.end = null; P.srcs = [];
   S.playing = true;
   clearInterval(P.timer); P.timer = setInterval(tick, 25); tick();
+  { clearTimeout(P.warm); const ms = [...new Set(song.notes.slice(P.idx).map((n) => n.midi))]; const w = () => { if (!S.playing || !ms.length) return; warmPluck(ms.shift()); P.warm = setTimeout(w, 40); }; P.warm = setTimeout(w, 40); }
   setPlayIcon(); keepAwake(true);
   clearTimeout(P.watch);
   P.watch = setTimeout(() => { if (S.playing && !audioRunning()) { pause(); toast('เปิดเสียงไม่สำเร็จ แตะ ▶ อีกครั้ง (ถ้ายังไม่ได้ ให้ปิดแอปแล้วเปิดใหม่)', 4500); } }, 1200);
@@ -368,7 +371,7 @@ function tick() {
       }
       P.end = tm; break;
     }
-    if (S.sound && tm >= now - 0.02) P.srcs.push({ s: pluck(n.midi, tm, n.dur / B, 0.42), t: tm });
+    if (S.sound && tm >= now - 0.02) P.srcs.push({ s: pluck(n.midi, tm, (n.ring ?? n.dur) / B, 0.42), t: tm });
     P.idx++;
   }
   P.srcs = P.srcs.filter((x) => x.t > now - 5);
@@ -376,9 +379,9 @@ function tick() {
 }
 function pause() {
   if (!S.playing) return;
-  const now = getCtx().currentTime;
+  const now = getCtx().currentTime, heard = heardNow();
   clearInterval(P.timer); S.playing = false;
-  S.beat = clamp(Math.max(beatAt(now), P.segs[0].beat0), 0, S.song.total);
+  S.beat = clamp(Math.max(beatAt(heard), P.segs[0].beat0), 0, S.song.total);
   for (const x of P.srcs) if (x.t > now) { try { x.s.stop(); } catch (e) {} }
   P.srcs = [];
   setPlayIcon(); keepAwake(false);
@@ -450,10 +453,20 @@ tw.addEventListener('pointermove', (e) => { if (dragX == null) return; S.beat = 
 const endDrag = () => { if (dragX == null) return; dragX = null; if (W.on) waitJump(); };
 tw.addEventListener('pointerup', endDrag); tw.addEventListener('pointercancel', endDrag);
 
+// Only the notes of the latest pluck light up (bright at the pluck, then a steady glow) and only while
+// that string still rings; as soon as anything new is plucked, older notes go dark.
+const FLASH_S = 0.3;
+function flash(n, beat) {
+  if (!S.playing || audioNow() < P.segs[0].time0) return 0;
+  const d = beat - n.t; if (d < -0.01 || d >= (n.ring ?? n.dur) - 0.015) return 0;
+  const k = firstIdx(beat + 0.011) - 1; if (k < 0 || Math.abs(S.song.notes[k].t - n.t) > 1e-6) return 0;
+  return 0.4 + 0.6 * Math.max(0, 1 - Math.max(0, d) / (FLASH_S * bps()));
+}
+function mix(hex, a) { const v = parseInt(hex.slice(1), 16), r = v >> 16, gg = (v >> 8) & 255, b = v & 255, f = (c) => Math.round(c + (255 - c) * a * 0.75); return `rgb(${f(r)},${f(gg)},${f(b)})`; }
 function drawTab() {
   const cv = $('#tab');
-  const { g, W: Wd, H } = fitCanvas(cv);
-  const song = S.song, now = audioNow();
+  const { g, W: Wd, H } = fitCanvas(cv, 2);
+  const song = S.song, now = S.playing ? heardNow() : audioNow();
   let beat = S.beat, countIn = 0;
   if (S.playing) {
     if (now < P.segs[0].time0) { beat = P.segs[0].beat0; countIn = Math.ceil(((P.segs[0].time0 - now) * bps()) / (4 / song.beatType)); }
@@ -481,16 +494,16 @@ function drawTab() {
     const n = notes[i]; if (n.t > b1 + 0.5) break;
     if (n.t + n.dur < b0) continue;
     const x = px + (n.t - beat) * ppb, y = top + (n.string - 1) * gap, col = STR_COL[n.string - 1];
-    const past = n.t + n.dur < beat - 1e-3 && !tset;
+    const ring = n.ring ?? n.dur, past = n.t + ring < beat - 1e-3 && !tset;
     g.strokeStyle = col + (past ? '22' : '55'); g.lineWidth = 5; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.max(0, n.dur * ppb - 14), y); g.stroke();
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.max(0, ring * ppb - 14), y); g.stroke();
     const txt = String(n.fret), w = txt.length > 1 ? 30 : 24;
-    const active = S.playing && n.t <= beat + 0.01 && beat < n.t + n.dur;
+    const fl = S.playing ? flash(n, beat) : 0;
     let fill = past ? '#3a2a24' : col;
     if (tset && tset.has(n.id)) fill = W.heard.has(n.id) ? '#ffffff' : col;
     else if (W.on && n.t < (target ? target.t : 1e9) - 1e-3) fill = '#3a2a24';
-    if (active) { g.shadowColor = col; g.shadowBlur = 16; }
-    rrect(g, x - w / 2, y - 12, w, 24, 7); g.fillStyle = fill; g.fill(); g.shadowBlur = 0;
+    if (fl > 0) { const e = 4 + 6 * fl; g.globalAlpha = 0.35 * fl; rrect(g, x - w / 2 - e, y - 12 - e, w + e * 2, 24 + e * 2, 7 + e); g.fillStyle = col; g.fill(); g.globalAlpha = 1; fill = mix(col, fl); }
+    rrect(g, x - w / 2, y - 12, w, 24, 7); g.fillStyle = fill; g.fill();
     if (tset && tset.has(n.id)) { const pulse = 3 + 2 * Math.sin(now * 6); g.strokeStyle = '#fff'; g.lineWidth = 2; rrect(g, x - w / 2 - pulse, y - 12 - pulse, w + pulse * 2, 24 + pulse * 2, 9); g.stroke(); }
     g.fillStyle = past ? '#8a7464' : '#1a0f0a'; g.font = '700 15px -apple-system,system-ui,sans-serif'; g.fillText(txt, x, y + 1);
   }
@@ -499,18 +512,28 @@ function drawTab() {
   if (countIn > 0) { g.fillStyle = 'rgba(18,12,10,.6)'; g.fillRect(0, 0, Wd, H); g.fillStyle = '#efc77e'; g.font = '700 72px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(String(countIn), Wd / 2, H / 2); }
   if (song.kind) drawFretboard(beat, tset);
   drawBursts(g, now, px, top, gap, beat, ppb);
-  const mi = measureAt(Math.min(beat, song.total - 1e-3));
-  $('#s-pos').textContent = `ห้อง ${mi + 1} / ${song.measures.length}`;
+  const mi = measureAt(Math.min(beat, song.total - 1e-3)), pos = `ห้อง ${mi + 1} / ${song.measures.length}`;
+  if (pos !== S.posTxt) { S.posTxt = pos; $('#s-pos').textContent = pos; }
 }
 
 // ---- fretboard diagram for exercises (scale pattern / chord shape) ----
 function chordAt(beat) { const cs = S.song.chords || []; let c = null, nx = null; for (let i = 0; i < cs.length; i++) { if (cs[i].t <= beat + 1e-3) { c = cs[i]; nx = cs[i + 1] || null; } } return [c, nx || cs[0] || null]; }
+const FB = { key: '' };
 function drawFretboard(beat, tset) {
   const song = S.song, cv = $('#fb');
-  const { g, W: Wd, H } = fitCanvas(cv);
+  // only what is being plucked right now lights up; the rest of the pattern stays faint while playing
+  const live = S.playing || !!tset;
+  const act = [];
+  if (tset) { for (const n of song.notes) if (tset.has(n.id)) act.push(n); }
+  else if (S.playing) { for (let i = Math.max(0, firstIdx(beat - 16)); i < song.notes.length; i++) { const n = song.notes[i]; if (n.t > beat + 0.02) break; if (flash(n, beat) > 0) act.push(n); } }
+  const active = new Set(act.map((n) => n.string + ':' + n.fret));
+  const [c0] = song.chords && song.chords.length ? chordAt(beat) : [null];
+  const r = cv.getBoundingClientRect(), key = [live, [...active].sort().join(','), c0 ? c0.t : '', Math.round(r.width), Math.round(r.height)].join('|');
+  if (key === FB.key) return;
+  FB.key = key;
+  const { g, W: Wd, H } = fitCanvas(cv, 2);
   g.clearRect(0, 0, Wd, H);
   let show, title = '', next = '';
-  const active = new Set(song.notes.filter((n) => (tset ? tset.has(n.id) : n.t <= beat + 0.01 && beat < n.t + n.dur)).map((n) => n.string + ':' + n.fret));
   if (song.chords && song.chords.length) {
     const [c, nx] = chordAt(beat);
     const cur = c || song.chords[0];
@@ -533,12 +556,14 @@ function drawFretboard(beat, tset) {
   if (song.chords && song.chords.length) for (let s = 1; s <= 6; s++) if (!usedStr.has(s)) { g.fillStyle = '#8a7464'; g.font = '700 13px -apple-system,system-ui,sans-serif'; g.fillText('×', 14, top + (s - 1) * gap); }
   for (const n of pos.values()) {
     const y = top + (n.string - 1) * gap, on = active.has(n.string + ':' + n.fret), col = STR_COL[n.string - 1];
-    const nm = noteName(n.midi).replace(/-?\d+$/, '');
-    if (n.fret === 0) { g.strokeStyle = col; g.lineWidth = on ? 3 : 2; g.beginPath(); g.arc(14, y, 8, 0, 7); g.stroke(); if (on) { g.fillStyle = col; g.fill(); } continue; }
-    const x = left + (n.fret - f0 + 0.5) * fw, r = Math.min(11, gap * 0.45);
-    if (on) { g.shadowColor = col; g.shadowBlur = 14; }
-    g.fillStyle = on ? '#fff' : col; g.beginPath(); g.arc(x, y, on ? r + 2 : r, 0, 7); g.fill(); g.shadowBlur = 0;
+    const nm = noteName(n.midi).replace(/-?\d+$/, ''), dim = live && !on;
+    g.globalAlpha = dim ? 0.28 : 1;
+    if (n.fret === 0) { g.strokeStyle = col; g.lineWidth = on ? 3 : 2; g.beginPath(); g.arc(14, y, 8, 0, 7); g.stroke(); if (on) { g.fillStyle = col; g.fill(); } g.globalAlpha = 1; continue; }
+    const x = left + (n.fret - f0 + 0.5) * fw, rr = Math.min(11, gap * 0.45);
+    if (on) { g.globalAlpha = 0.35; g.fillStyle = col; g.beginPath(); g.arc(x, y, rr + 8, 0, 7); g.fill(); g.globalAlpha = 1; }
+    g.fillStyle = on ? '#fff' : col; g.beginPath(); g.arc(x, y, on ? rr + 2 : rr, 0, 7); g.fill();
     g.fillStyle = '#1a0f0a'; g.font = '700 10px -apple-system,system-ui,sans-serif'; g.fillText(nm, x, y + 0.5);
+    g.globalAlpha = 1;
   }
 }
 const BURST = [];
@@ -896,4 +921,4 @@ loadLibrary();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // hooks for automated tests
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.GP = { S, G, W, T, M, mic, PR, confetti, suspend: () => getCtx().suspend(), parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.GP = { S, G, W, T, M, mic, PR, confetti, suspend: () => getCtx().suspend(), flash, lat: () => Math.round((getCtx().currentTime - heardNow()) * 1000), ct: () => { const c = getCtx().currentTime, s = P.segs; let g = s[0]; for (const x of s) if (x.time0 <= c) g = x; return g.beat0 + (c - g.time0) * bps(); }, parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };
