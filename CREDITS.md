@@ -104,5 +104,22 @@
 | Etude 7 | Matteo Carcassi | Jeff Covey | Public Domain |
 | Six Petites Pièces, No. 6 | Dionisio Aguado | Glen Larsen | Creative Commons Attribution-ShareAlike 4.0 |
 | Recuerdos de la Alhambra | Francisco Tárrega | Stewart Holmes |  |
+| Nocturne Op.9 No.2 (ทำนอง+เบส) | F. Chopin | Renato Biolcati Rinaldi | CC BY-SA |
+| Prelude in E minor Op.28 No.4 (ทำนอง+เบส) | F. Chopin | Magnus Lewis-Smith | Public Domain |
+| Prelude "Raindrop" Op.28 No.15 (ทำนอง+เบส) | F. Chopin | Magnus Lewis-Smith | Public Domain |
+| Nocturne in E minor Op.72 No.1 (ทำนอง+เบส) | F. Chopin | Benjamin D. Esham | Creative Commons Attribution-ShareAlike 4.0 |
+| Fantaisie-Impromptu – ท่อนกลาง (ทำนอง+เบส) | F. Chopin | Guy D. Lederfein | Public Domain |
+| Nocturne Op.9 No.1 (ทำนอง+เบส) | F. Chopin | Benjamin D. Esham | CC BY-SA |
+| Pathétique Sonata – ท่อน 2 (Adagio cantabile) (ทำนอง+เบส) | L. v. Beethoven | Chris Sawer | Public Domain |
+| Symphony No.7 – ท่อน 2 (Allegretto) (ทำนอง+เบส) | L. v. Beethoven | Stelios Samelis | Public Domain |
+| Winter – ท่อน 2 (Largo) จาก Four Seasons (ทำนอง+เบส) | A. Vivaldi | Anonymous | CC BY-SA |
+| Clair de lune (ทำนอง+เบส) | C. Debussy | Keith OHara | Public Domain |
+| Going Home – Symphony No.9 (Largo) (ทำนอง+เบส) | A. Dvořák | Keith OHara | CC BY-SA |
+| The Death of Åse – Peer Gynt (ทำนอง+เบส) | E. Grieg | Deborah Lowrey | Public Domain |
+| Pavane Op.50 (ทำนอง+เบส) | G. Fauré | Gabriel Hondet | Creative Commons Attribution-ShareAlike 4.0 |
+| Consolation No.3 (ทำนอง+เบส) | F. Liszt | Ryan Prince | Creative Commons Attribution 3.0 |
+| Arioso (BWV 1056) (ทำนอง+เบส) | J. S. Bach | Hermógenes Hebert Pereira Oliveira | Creative Commons Attribution 3.0 |
+
+เพลงที่มีคำว่า "ทำนอง+เบส" ดึงทำนองกับเสียงเบสจากโน้ตต้นฉบับ แล้วเรียบเรียงใหม่ให้เล่นบนกีตาร์ได้ (บางเพลงย้ายคีย์ให้เล่นง่ายขึ้น)
 
 แบบฝึกหัดสเกล เพนทาโทนิก คอร์ด และอาร์เปจจิโอ สร้างขึ้นใหม่สำหรับแอปนี้

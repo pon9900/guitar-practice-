@@ -1150,5 +1150,125 @@
 "level": 2,
 "kind": "arp",
 "tuning": null
+},
+{
+"file": "s/s001.json",
+"title": "Nocturne Op.9 No.2 (ทำนอง+เบส)",
+"composer": "F. Chopin",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s002.json",
+"title": "Prelude in E minor Op.28 No.4 (ทำนอง+เบส)",
+"composer": "F. Chopin",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s003.json",
+"title": "Prelude \"Raindrop\" Op.28 No.15 (ทำนอง+เบส)",
+"composer": "F. Chopin",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s004.json",
+"title": "Nocturne in E minor Op.72 No.1 (ทำนอง+เบส)",
+"composer": "F. Chopin",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s005.json",
+"title": "Fantaisie-Impromptu – ท่อนกลาง (ทำนอง+เบส)",
+"composer": "F. Chopin",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s006.json",
+"title": "Nocturne Op.9 No.1 (ทำนอง+เบส)",
+"composer": "F. Chopin",
+"level": 4,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s007.json",
+"title": "Pathétique Sonata – ท่อน 2 (Adagio cantabile) (ทำนอง+เบส)",
+"composer": "L. v. Beethoven",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s008.json",
+"title": "Symphony No.7 – ท่อน 2 (Allegretto) (ทำนอง+เบส)",
+"composer": "L. v. Beethoven",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s009.json",
+"title": "Winter – ท่อน 2 (Largo) จาก Four Seasons (ทำนอง+เบส)",
+"composer": "A. Vivaldi",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s010.json",
+"title": "Clair de lune (ทำนอง+เบส)",
+"composer": "C. Debussy",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s011.json",
+"title": "Going Home – Symphony No.9 (Largo) (ทำนอง+เบส)",
+"composer": "A. Dvořák",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s012.json",
+"title": "The Death of Åse – Peer Gynt (ทำนอง+เบส)",
+"composer": "E. Grieg",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s013.json",
+"title": "Pavane Op.50 (ทำนอง+เบส)",
+"composer": "G. Fauré",
+"level": 1,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s014.json",
+"title": "Consolation No.3 (ทำนอง+เบส)",
+"composer": "F. Liszt",
+"level": 2,
+"kind": "s",
+"tuning": null
+},
+{
+"file": "s/s015.json",
+"title": "Arioso (BWV 1056) (ทำนอง+เบส)",
+"composer": "J. S. Bach",
+"level": 1,
+"kind": "s",
+"tuning": null
 }
 ]
