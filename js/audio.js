@@ -134,12 +134,13 @@ const MIN_RMS = 0.00015;
 //  abs: quietest pluck accepted (RMS) • rel: share of your usual pluck loudness a pluck must reach
 //  rise: how much louder the note must get at the pluck • parts: partials that must be heard
 //  minT: listen this long after the pluck before judging • frames: frames that must agree (wait mode)
+//  chord: share of a big chord's (4+ notes) notes that must be heard (wait mode)
 export const SENS = {
-  1: { abs: 0.006, rel: 0.45, rise: 2.0, parts: 3, minT: 0.09, frames: 3 },
-  2: { abs: 0.003, rel: 0.3, rise: 1.6, parts: 3, minT: 0.07, frames: 2 },
-  3: { abs: 0.0015, rel: 0.18, rise: 1.4, parts: 2, minT: 0.06, frames: 2 },
-  4: { abs: 0.0008, rel: 0.1, rise: 1.25, parts: 2, minT: 0.05, frames: 1 },
-  5: { abs: 0.0004, rel: 0.05, rise: 1.2, parts: 2, minT: 0.05, frames: 1 },
+  1: { abs: 0.006, rel: 0.45, rise: 2.0, parts: 3, minT: 0.09, frames: 3, chord: 0.8 },
+  2: { abs: 0.003, rel: 0.3, rise: 1.6, parts: 3, minT: 0.07, frames: 2, chord: 0.75 },
+  3: { abs: 0.0015, rel: 0.18, rise: 1.4, parts: 2, minT: 0.06, frames: 2, chord: 0.66 },
+  4: { abs: 0.0008, rel: 0.1, rise: 1.25, parts: 2, minT: 0.05, frames: 1, chord: 0.6 },
+  5: { abs: 0.0004, rel: 0.05, rise: 1.2, parts: 2, minT: 0.05, frames: 1, chord: 0.5 },
 }; // quietest input still analysed (the rest is judged against the measured room noise)
 export class Mic {
   constructor() {
@@ -369,6 +370,44 @@ export class Mic {
     let m = 0; for (let k = Math.max(1, Math.floor(c - w)); k <= Math.ceil(c + w) && k < mag.length; k++) if (mag[k] > m) m = mag[k];
     return m;
   }
+  // Chord notes: which of this note's three lowest partials can show whether it was plucked?
+  // Usable: no other chord note has a partial there; or it coincides only with a high overtone (3rd+) of
+  // another note whose next overtones are free to compare with. Octave doublings (C3 + C4) give
+  // nothing usable: the phone can't tell whether the upper octave was plucked too.
+  usablePartials(midi, others) {
+    const oth = others.filter((o) => o !== midi).map((o) => midiToFreq(o, this.a4));
+    const hit = (fq) => { const r = []; for (const fo of oth) for (let h = 1; h * fo < fq * 1.05; h++) if (Math.abs((h * fo) / fq - 1) < 0.03) r.push([fo, h]); return r; };
+    const f = midiToFreq(midi, this.a4), out = [];
+    for (let k = 1; k <= 3; k++) {
+      const fq = k * f, sh = hit(fq);
+      if (!sh.length) { out.push({ fq, env: null }); continue; }
+      if (sh.some(([, h]) => h < 3 || h > 5)) continue; // (very high overtones are too uneven to compare)
+      // compare with that note's next overtones up (the phone mic cuts the low ones); they must not
+      // coincide with a partial of this note or of a third chord note
+      const nb = [], own = [1, 2, 3, 4, 5, 6, 7, 8].map((j) => j * f);
+      let bad = false;
+      for (const [fo, h] of sh) for (const x of [(h + 1) * fo, (h + 2) * fo]) {
+        nb.push(x);
+        if (own.some((p) => Math.abs(x / p - 1) < 0.03) || hit(x).some(([fo2]) => fo2 !== fo)) bad = true;
+      }
+      if (bad) continue;
+      out.push({ fq, env: nb });
+    }
+    return out;
+  }
+  verifiable(midi, others) { return !others || others.length < 2 || this.usablePartials(midi, others).length > 0; }
+  // was this chord note itself plucked? A usable partial must stand out: above the floor and against the
+  // loudest partial where it is alone; well above that note's next overtones where it sits on one
+  chordEvidence(midi, others, M, dFloor) {
+    let ref = 0; for (const o of others) { const fo = midiToFreq(o, this.a4); for (let h = 1; h <= 6; h++) ref = Math.max(ref, this.peak(h * fo, M)); }
+    for (const { fq, env } of this.usablePartials(midi, others)) {
+      const v = this.peak(fq, M);
+      if (v < dFloor * 10) continue;
+      if (!env) { if (v >= 0.12 * ref) return true; continue; }
+      if (v > 3 * Math.max(...env.map((x) => this.peak(x)))) return true; // (overtones as heard now: notes still ringing can't hide them)
+    }
+    return false;
+  }
   salience(midi, mag = this.mag) {
     const f0 = midiToFreq(midi, this.a4);
     let odd = 0, even = 0;
@@ -418,6 +457,10 @@ export class Mic {
       for (let m = 40; m <= 88; m++) { const v = this.salience(m, M).all; if (v > best) { best = v; bestM = m; } }
       const pc = (a, b) => ((((a - b) % 12) + 12) % 12) === 0;
       if (!pc(bestM, midi) && !(others && others.some((o) => pc(bestM, o))) && s.all < 0.75 * best) return false;
+      // in a chord, one string's overtones land on other chord notes' partials; each note must be heard
+      // on partials that belong only to it, or plucking one string would pass the whole chord
+      // (judged right after the pluck: later the upper overtones of a lone string die away and skew it)
+      if (others && others.length > 1 && (fr.time - this.lastOnset > 0.22 || !this.chordEvidence(midi, others, M, dFloor))) return false;
     }
     if (fr.midi != null && fr.clarity > 0.75 && Math.abs(fr.midi - midi) < 0.5) return true;
     // a clear single pitch with a different note name (not just another octave) = the wrong note

@@ -657,6 +657,9 @@ function waitFrame(fr) {
   if (fr.lastOnset >= W.act - 0.03 && fr.time - fr.lastOnset < 0.45) {
     const all = g.notes.map((x) => x.midi), need = SENS[mic.sens].frames;
     if (W.cntOn !== fr.lastOnset) { W.cntOn = fr.lastOnset; W.cnt = new Map(); }
+    // a chord's notes must be plucked together, not collected one string at a time
+    if (g.notes.length > 1 && W.heard.size && fr.lastOnset - W.hOn > 0.2) W.heard = new Set();
+    if (!W.heard.size) W.hOn = fr.lastOnset;
     for (const n of g.notes) {
       if (W.heard.has(n.id)) continue;
       const ok = mic.hears(n.midi, all);
@@ -664,7 +667,11 @@ function waitFrame(fr) {
       if (ok) { const c = (W.cnt.get(n.id) || 0) + 1; W.cnt.set(n.id, c); if (c >= need) W.heard.add(n.id); } // the same pluck must be recognised on enough frames
     }
   }
-  const need = g.notes.length <= 1 ? 1 : Math.ceil(g.notes.length * 0.6);
+  // chords: every note the mic can tell apart must be heard (share set by the sensitivity)
+  const vn = g.notes.length <= 1 ? 1 : g.notes.filter((n) => mic.verifiable(n.midi, g.notes.map((x) => x.midi))).length;
+  // (2–3 notes: all of them at the strict levels; big strums: a share — a phone can't pick out every string)
+  const big = g.notes.length > 3;
+  const need = vn <= 1 ? 1 : big ? Math.max(2, Math.round(vn * SENS[mic.sens].chord)) : mic.sens <= 3 ? vn : vn - 1;
   if (W.heard.size >= need) { if (mic.rec) mic.recNote({ ev: 'ok', midis: g.notes.map((n) => n.midi) }); W.done++; PR.addXP(1); BURST.push({ t: getCtx().currentTime, strings: g.notes.map((n) => n.string) }); $('#tabwrap').classList.add('ok'); setTimeout(() => $('#tabwrap').classList.remove('ok'), 160); W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; setTimeout(() => W.on && waitTarget(), 0); W.act = fr.time + 10; }
 }
 function waitFinish() {
@@ -780,6 +787,10 @@ function gameFrame(fr) {
     if (G.combo % 10 === 0) { const c = $('#g-combo'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
     hud();
   }
+  // chord notes the mic can't tell apart (e.g. the same note an octave up) follow the rest of their chord
+  const grp = cands.filter((n) => Math.abs(n.time - ot) <= near + 0.06);
+  const hitNow = grp.find((n) => n.hit && G.used.get(n.midi) === fr.lastOnset);
+  if (hitNow) for (const n of grp) if (!n.hit && !mic.verifiable(n.midi, chord)) { n.hit = hitNow.hit; n.d = hitNow.d; G.res[n.hit]++; }
 }
 function hud() {
   $('#g-score').textContent = G.score.toLocaleString();
@@ -982,4 +993,4 @@ loadLibrary();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // hooks for automated tests
-if (['localhost', '127.0.0.1'].includes(location.hostname)) window.GP = { S, G, W, T, M, mic, PR, now: audioNow, confetti, suspend: () => getCtx().suspend(), flash, lat: () => Math.round((getCtx().currentTime - heardNow()) * 1000), ct: () => { const c = getCtx().currentTime, s = P.segs; let g = s[0]; for (const x of s) if (x.time0 <= c) g = x; return g.beat0 + (c - g.time0) * bps(); }, parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.GP = { S, G, W, T, M, mic, PR, now: audioNow, waitGroups, confetti, suspend: () => getCtx().suspend(), flash, lat: () => Math.round((getCtx().currentTime - heardNow()) * 1000), ct: () => { const c = getCtx().currentTime, s = P.segs; let g = s[0]; for (const x of s) if (x.time0 <= c) g = x; return g.beat0 + (c - g.time0) * bps(); }, parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };
