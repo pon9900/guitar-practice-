@@ -95,7 +95,9 @@ input[type=range]{width:100%;height:32px;accent-color:var(--spruce)}
 .step button{width:40px;height:40px;border-radius:10px;background:var(--panel2);font-size:20px}
 .step output{min-width:44px;text-align:center;font-weight:600}
 .waitbox{display:none}.waitbox.on{display:block}
-.meter{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:8px 0}
+.meter{position:relative;height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:8px 0}
+.meter b{position:absolute;top:0;bottom:0;width:3px;background:var(--ink);opacity:.7}
+.rec-on{background:#7a2020!important;color:#fff}
 .meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .08s}
 .heard{font-size:22px;font-weight:700;min-height:34px}
 /* tuner */
@@ -273,9 +275,12 @@ nav.tabs button.on svg{transform:translateY(-2px) scale(1.12)}
     </div>
     <div class="card waitbox" id="waitbox">
       <div class="row" style="justify-content:space-between"><span class="hint">ได้ยินเสียง</span><span class="hint" id="w-prog"></span></div>
-      <div class="meter"><i id="w-meter"></i></div>
+      <div class="meter"><i id="w-meter"></i><b id="w-thr"></b></div>
       <div class="heard" id="w-heard">แตะ ▶ เพื่อเริ่มฟังไมค์</div>
       <div class="row"><button class="btn" id="w-hint">♪ ฟังโน้ตนี้</button><button class="btn" id="w-skip">ข้าม ›</button></div>
+      <div class="opt"><span>ความไวไมค์</span><div class="step"><button id="ws-m" aria-label="ไวน้อยลง">−</button><output id="ws-v" style="min-width:64px"></output><button id="ws-p" aria-label="ไวขึ้น">+</button></div></div>
+      <p class="hint" id="ws-h" style="margin:2px 0 8px"></p>
+      <button class="btn" id="w-rec" style="width:100%">⏺ อัดเสียงที่แอปได้ยิน (ส่งให้คอต)</button>
     </div>
     <div class="card">
       <div class="opt"><span>วนซ้ำท่อน</span><button class="sw" id="o-loop" aria-label="วนซ้ำท่อน"></button></div>

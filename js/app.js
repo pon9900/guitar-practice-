@@ -1,6 +1,6 @@
 // app.js — UI for the classical guitar practice app
 import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js';
-import { getCtx, unlockAudio, pluck, click, mic, now as audioNow, audioRunning, heardNow, warmPluck } from './audio.js';
+import { getCtx, unlockAudio, pluck, click, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js';
 import * as PR from './progress.js';
 
 const $ = (s) => document.querySelector(s);
@@ -595,9 +595,53 @@ function waitJump() {
   if (gi < 0) gi = 0;
   W.gi = gi; waitTarget();
 }
+// ---- mic sensitivity (shared by "wait" and the game) ----
+const SENS_L = ['', 'เข้มมาก', 'เข้ม', 'กลาง', 'ไว', 'ไวมาก'];
+const SENS_H = ['', 'ต้องดีดชัดและแรงเท่าปกติ', 'ดีดเบาๆ หรือโดนสายไม่นับ (แนะนำ)', 'นับเสียงเบาลงได้บ้าง', 'นับแม้ดีดเบา', 'ไวสุด อาจนับเสียงที่ไม่ได้ตั้งใจ'];
+mic.sens = clamp(Math.round(LS.get('sens', 2)), 1, 5);
+function setSens(v) {
+  mic.sens = clamp(v, 1, 5); LS.set('sens', mic.sens);
+  for (const id of ['#ws-v', '#gsv']) { const el = $(id); if (el) el.textContent = SENS_L[mic.sens]; }
+  if ($('#ws-h')) $('#ws-h').textContent = SENS_H[mic.sens] + ' • เส้นบนแถบคือความดังขั้นต่ำ';
+  $('#w-thr').style.left = clamp(Math.sqrt(SENS[mic.sens].abs) * 260, 0, 100) + '%';
+}
+setSens(mic.sens);
+$('#ws-m').addEventListener('click', () => setSens(mic.sens - 1));
+$('#ws-p').addEventListener('click', () => setSens(mic.sens + 1));
+// ---- record what the app hears, so detection can be tuned on the real guitar/room ----
+const REC = { timer: 0 };
+$('#w-rec').addEventListener('click', async () => {
+  if (mic.rec) { recFinish(); return; }
+  if (!W.on) { toast('แตะ ▶ ให้แอปเริ่มฟังไมค์ก่อน แล้วค่อยกดอัด'); return; }
+  try { await mic.recStart(40, () => recFinish()); } catch (e) { toast('อัดเสียงไม่ได้ในเครื่องนี้'); return; }
+  mic.recNote({ ev: 'start', song: S.entry && S.entry.key, gi: W.gi, sens: mic.sens });
+  const g = W.groups[W.gi]; if (g) mic.recNote({ ev: 'target', midis: g.notes.map((n) => n.midi) });
+  const b = $('#w-rec'); b.classList.add('rec-on');
+  clearInterval(REC.timer); REC.timer = setInterval(() => { b.textContent = `⏹ หยุดอัด (${Math.floor(mic.recSecs())} / 40 วิ)`; }, 250);
+});
+function recFinish() {
+  clearInterval(REC.timer);
+  const b = $('#w-rec'); b.classList.remove('rec-on'); b.textContent = '⏺ อัดเสียงที่แอปได้ยิน (ส่งให้คอต)';
+  const r = mic.recStop(); if (!r || r.secs < 1) return;
+  const d = new Date(), pad = (x) => String(x).padStart(2, '0'), base = `gp-rec-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+  const files = [new File([r.wav], base + '.wav', { type: 'audio/wav' }), new File([r.log], base + '.json', { type: 'application/json' })];
+  const urls = files.map((f) => URL.createObjectURL(f));
+  const box = sheet(`<h2>อัดเสร็จแล้ว (${Math.round(r.secs)} วิ)</h2><p class="hint" style="margin:6px 0 12px">มี 2 ไฟล์: เสียงที่แอปได้ยิน + บันทึกว่าแอปตัดสินอะไร ส่งทั้งคู่ให้คอตได้เลย (เช่น บันทึกลง Google Drive หรือแนบในแชท) ไฟล์อยู่ในเครื่องนี้เท่านั้น แอปไม่ได้ส่งไปไหนเอง</p>
+    <div class="row" style="flex-direction:column;gap:8px"><button class="btn pri" id="rs-share" style="width:100%">แชร์ / บันทึกไฟล์</button>
+    <a class="btn" href="${urls[0]}" download="${base}.wav" style="width:100%;text-align:center">ดาวน์โหลดเสียง (.wav)</a><a class="btn" href="${urls[1]}" download="${base}.json" style="width:100%;text-align:center">ดาวน์โหลดบันทึก (.json)</a>
+    <button class="btn" id="rs-x" style="width:100%">ปิด</button></div>`);
+  box.querySelector('#rs-x').onclick = closeSheet;
+  box.querySelector('#rs-share').onclick = async () => {
+    try {
+      if (navigator.canShare && navigator.canShare({ files })) await navigator.share({ files, title: base });
+      else toast('เครื่องนี้แชร์ไฟล์ตรงๆ ไม่ได้ ใช้ปุ่มดาวน์โหลดแทน');
+    } catch (e) { if (e && e.name !== 'AbortError') toast('แชร์ไม่สำเร็จ ลองปุ่มดาวน์โหลด'); }
+  };
+}
 function waitTarget() {
   const g = W.groups[W.gi];
-  W.heard = new Set(); W.act = getCtx().currentTime + 0.12;
+  W.heard = new Set(); W.cnt = new Map(); W.act = getCtx().currentTime + 0.12;
+  if (g && mic.rec) mic.recNote({ ev: 'target', midis: g.notes.map((n) => n.midi) });
   if (!g) { waitFinish(); return; }
   W.anim = g.t;
   $('#w-prog').textContent = `${W.gi + 1} / ${W.groups.length}`;
@@ -611,11 +655,17 @@ function waitFrame(fr) {
   $('#w-heard').innerHTML = `ดีด <span style="color:var(--spruce)">${esc(want)}</span> <span class="hint">ได้ยิน ${esc(heardName)}</span>`;
   if (fr.time < W.act) return;
   if (fr.lastOnset >= W.act - 0.03 && fr.time - fr.lastOnset < 0.45) {
-    const all = g.notes.map((x) => x.midi);
-    for (const n of g.notes) if (!W.heard.has(n.id) && mic.hears(n.midi, all)) W.heard.add(n.id);
+    const all = g.notes.map((x) => x.midi), need = SENS[mic.sens].frames;
+    if (W.cntOn !== fr.lastOnset) { W.cntOn = fr.lastOnset; W.cnt = new Map(); }
+    for (const n of g.notes) {
+      if (W.heard.has(n.id)) continue;
+      const ok = mic.hears(n.midi, all);
+      if (mic.rec) mic.recNote({ ev: 'h', m: n.midi, ok: ok ? 1 : 0 });
+      if (ok) { const c = (W.cnt.get(n.id) || 0) + 1; W.cnt.set(n.id, c); if (c >= need) W.heard.add(n.id); } // the same pluck must be recognised on enough frames
+    }
   }
   const need = g.notes.length <= 1 ? 1 : Math.ceil(g.notes.length * 0.6);
-  if (W.heard.size >= need) { W.done++; PR.addXP(1); BURST.push({ t: getCtx().currentTime, strings: g.notes.map((n) => n.string) }); $('#tabwrap').classList.add('ok'); setTimeout(() => $('#tabwrap').classList.remove('ok'), 160); W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; setTimeout(() => W.on && waitTarget(), 0); W.act = fr.time + 10; }
+  if (W.heard.size >= need) { if (mic.rec) mic.recNote({ ev: 'ok', midis: g.notes.map((n) => n.midi) }); W.done++; PR.addXP(1); BURST.push({ t: getCtx().currentTime, strings: g.notes.map((n) => n.string) }); $('#tabwrap').classList.add('ok'); setTimeout(() => $('#tabwrap').classList.remove('ok'), 160); W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; setTimeout(() => W.on && waitTarget(), 0); W.act = fr.time + 10; }
 }
 function waitFinish() {
   const total = W.done + W.skips, acc = total ? Math.round((W.done / total) * 100) : 0;
@@ -630,6 +680,7 @@ function waitFinish() {
 function waitStop() {
   if (!W.on) return;
   W.on = false; W.anim = null; if (W.unsub) W.unsub(); W.unsub = null;
+  if (mic.rec) recFinish();
   mic.stop(); setPlayIcon(); keepAwake(false);
   $('#w-heard').textContent = 'แตะ ▶ เพื่อเริ่มฟังไมค์'; $('#w-meter').style.width = '0';
 }
@@ -641,7 +692,7 @@ $('#w-hint').addEventListener('click', () => {
   g.notes.forEach((n) => pluck(n.midi, now, Math.min(1.2, n.dur / bps()), 0.5));
   W.act = now + 1.3;
 });
-$('#w-skip').addEventListener('click', () => { if (!W.on) return; W.skips++; W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; waitTarget(); });
+$('#w-skip').addEventListener('click', () => { if (!W.on) return; if (mic.rec) mic.recNote({ ev: 'skip' }); W.skips++; W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; waitTarget(); });
 
 // ================= GAME =================
 const G = { on: false, run: false, paused: false, notes: [], t0: 0, pauseAt: 0, endT: 0, la: 0, B: 1, score: 0, combo: 0, maxCombo: 0, res: null, fx: [], used: new Map(), unsub: null, raf: 0, timer: 0, clickNext: 0, click: true, latency: LS.get('lat', 0.06), speed: 1 };
@@ -662,12 +713,15 @@ function gameIntro() {
     <div class="slider" style="text-align:left"><label><span>ความเร็ว</span><span id="gs-l">${Math.round(G.speed * 100)}%</span></label><input id="gs" type="range" min="25" max="150" step="5" value="${Math.round(G.speed * 100)}"></div>
     <div class="opt"><span>คลิกจังหวะ</span><button class="sw ${G.click ? 'on' : ''}" id="gc" aria-label="คลิกจังหวะ"></button></div>
     <div class="opt"><span>ชดเชยดีเลย์ไมค์</span><div class="step"><button id="glm">−</button><output id="gl">${Math.round(G.latency * 1000)}</output><button id="glp">+</button></div></div>
+    <div class="opt"><span>ความไวไมค์</span><div class="step"><button id="gsm">−</button><output id="gsv" style="min-width:64px">${SENS_L[mic.sens]}</output><button id="gsp">+</button></div></div>
     <p class="hint" style="text-align:left;margin:8px 0 14px">ดีดกีตาร์จริงตอนโน้ตตกถึงเส้น แอปจะฟังผ่านไมค์ (โหมดนี้ไม่เปิดเสียงเพลงเพื่อไม่ให้ไมค์สับสน) ถ้าตัดสินช้า/เร็วเกินจริง ปรับค่าดีเลย์ไมค์</p>
     <div class="row"><button class="btn" id="gx" style="flex:1">ปิด</button><button class="btn pri" id="gg" style="flex:2">เริ่มเลย</button></div>`);
   $('#gs').oninput = (e) => { G.speed = e.target.value / 100; $('#gs-l').textContent = e.target.value + '%'; };
   $('#gc').onclick = (e) => { G.click = !G.click; setSw(e.currentTarget, G.click); };
   $('#glm').onclick = () => { G.latency = clamp(G.latency - 0.02, 0, 0.4); $('#gl').textContent = Math.round(G.latency * 1000); LS.set('lat', G.latency); };
   $('#glp').onclick = () => { G.latency = clamp(G.latency + 0.02, 0, 0.4); $('#gl').textContent = Math.round(G.latency * 1000); LS.set('lat', G.latency); };
+  $('#gsm').onclick = () => setSens(mic.sens - 1);
+  $('#gsp').onclick = () => setSens(mic.sens + 1);
   $('#gx').onclick = closeGame;
   $('#gg').onclick = startGame;
 }

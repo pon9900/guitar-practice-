@@ -129,11 +129,50 @@ export function click(when = 0, accent = false, vol = 0.7) {
 }
 
 // ---------- microphone ----------
-const MIN_RMS = 0.00015; // quietest input still analysed (the rest is judged against the measured room noise)
+const MIN_RMS = 0.00015;
+// mic sensitivity, 1 = strict … 5 = very sensitive (user setting)
+//  abs: quietest pluck accepted (RMS) • rel: share of your usual pluck loudness a pluck must reach
+//  rise: how much louder the note must get at the pluck • parts: partials that must be heard
+//  minT: listen this long after the pluck before judging • frames: frames that must agree (wait mode)
+export const SENS = {
+  1: { abs: 0.006, rel: 0.45, rise: 2.0, parts: 3, minT: 0.09, frames: 3 },
+  2: { abs: 0.003, rel: 0.3, rise: 1.6, parts: 3, minT: 0.07, frames: 2 },
+  3: { abs: 0.0015, rel: 0.18, rise: 1.4, parts: 2, minT: 0.06, frames: 2 },
+  4: { abs: 0.0008, rel: 0.1, rise: 1.25, parts: 2, minT: 0.05, frames: 1 },
+  5: { abs: 0.0004, rel: 0.05, rise: 1.2, parts: 2, minT: 0.05, frames: 1 },
+}; // quietest input still analysed (the rest is judged against the measured room noise)
 export class Mic {
   constructor() {
     this.on = false; this.a4 = 440; this.listeners = new Set();
     this.prevMag = null; this.fluxHist = []; this.lastOnset = -1; this.noise = 1e-4; this.sfHist = [];
+    this.sens = 2; this.peaks = []; this.onPeak = 0; this.onPushed = true; this.rec = null;
+  }
+  // ---- record what the app hears (raw mic input + what it decided), to tune detection on real sound ----
+  async recStart(maxSec = 40, onAutoStop) {
+    if (!this.on || !this.src) throw new Error('mic off');
+    const c = getCtx();
+    if (this.wlCtx !== c) { await c.audioWorklet.addModule('js/rec-worklet.js'); this.wlCtx = c; }
+    const node = new AudioWorkletNode(c, 'gp-rec'), z = c.createGain(); z.gain.value = 0;
+    this.src.connect(node); node.connect(z); z.connect(c.destination);
+    const r = { node, z, chunks: [], n: 0, max: Math.round(maxSec * c.sampleRate), sr: c.sampleRate, t0: c.currentTime, frames: [], events: [], sens: this.sens, ua: navigator.userAgent };
+    node.port.onmessage = (e) => { if (this.rec !== r) return; r.chunks.push(e.data); r.n += e.data.length; if (r.n >= r.max && onAutoStop) onAutoStop(); };
+    this.rec = r;
+  }
+  recNote(ev) { const r = this.rec; if (r) r.events.push({ t: +(getCtx().currentTime - r.t0).toFixed(3), ...ev }); }
+  recSecs() { return this.rec ? this.rec.n / this.rec.sr : 0; }
+  recStop() {
+    const r = this.rec; if (!r) return null;
+    this.rec = null;
+    try { this.src && this.src.disconnect(r.node); } catch (e) {}
+    try { r.node.disconnect(); r.z.disconnect(); r.node.port.onmessage = null; } catch (e) {}
+    const n = Math.min(r.n, r.max), pcm = new Int16Array(n); let o = 0;
+    for (const ch of r.chunks) for (let i = 0; i < ch.length && o < n; i++) pcm[o++] = Math.max(-32768, Math.min(32767, Math.round(ch[i] * 32767)));
+    const hdr = new DataView(new ArrayBuffer(44)), str = (off, t) => { for (let i = 0; i < t.length; i++) hdr.setUint8(off + i, t.charCodeAt(i)); };
+    str(0, 'RIFF'); hdr.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt '); hdr.setUint32(16, 16, true); hdr.setUint16(20, 1, true); hdr.setUint16(22, 1, true);
+    hdr.setUint32(24, r.sr, true); hdr.setUint32(28, r.sr * 2, true); hdr.setUint16(32, 2, true); hdr.setUint16(34, 16, true); str(36, 'data'); hdr.setUint32(40, n * 2, true);
+    const wav = new Blob([hdr.buffer, pcm.buffer], { type: 'audio/wav' });
+    const log = new Blob([JSON.stringify({ app: 'guitar-practice', sr: r.sr, sens: r.sens, ua: r.ua, frames: r.frames, events: r.events })], { type: 'application/json' });
+    return { wav, log, secs: n / r.sr };
   }
   async start() {
     let c = getCtx();
@@ -166,11 +205,12 @@ export class Mic {
     this.mag = new Float32Array(this.an.frequencyBinCount);
     this.ds = new Float32Array(this.an.fftSize / 2);
     this.binHz = c.sampleRate / this.an.fftSize;
-    this.on = true; micActive = true; this.prevMag = null; this.fluxHist = []; this.lastOnset = -1; this.sfHist = []; this.sfInit = false; this.prevSf = 0; this.nInit = false;
+    this.on = true; micActive = true; this.prevMag = null; this.fluxHist = []; this.lastOnset = -1; this.sfHist = []; this.sfInit = false; this.prevSf = 0; this.nInit = false; this.peaks = []; this.onPeak = 0; this.onPushed = true;
     const loop = () => { if (!this.on) return; this.frame = this.analyze(); for (const fn of this.listeners) fn(this.frame); this.raf = requestAnimationFrame(loop); };
     this.raf = requestAnimationFrame(loop);
   }
   stop() {
+    if (this.rec) this.recStop();
     this.on = false; micActive = false; cancelAnimationFrame(this.raf);
     try { this.src && this.src.disconnect(); } catch (e) {}
     try { this.testSrc && this.testSrc.stop(); } catch (e) {}
@@ -218,9 +258,14 @@ export class Mic {
     let onset = false;
     if (sf > thr && (this.prevSf || 0) <= thr * 1.15 && rms > MIN_RMS && now - this.lastOnset > 0.07) {
       onset = true; this.lastOnset = now;
+      if (this.onPeak > 0 && !this.onPushed) { this.peaks.push(this.onPeak); if (this.peaks.length > 16) this.peaks.shift(); }
+      this.onPeak = 0; this.onPushed = false;
       if (!this.preMag) this.preMag = new Float32Array(mag.length);
       this.preMag.set(this.lastMag || mag); // spectrum just before this pluck
     }
+    // loudness of the current pluck (peak shortly after it) and of your usual plucks
+    if (now - this.lastOnset < 0.15) this.onPeak = Math.max(this.onPeak || 0, rms);
+    else if (this.onPeak > 0 && !this.onPushed) { this.onPushed = true; this.peaks.push(this.onPeak); if (this.peaks.length > 16) this.peaks.shift(); }
     if (!this.lastMag) this.lastMag = new Float32Array(mag.length);
     this.lastMag.set(mag);
     this.prevFlux = flux; this.prevSf = sf;
@@ -230,7 +275,9 @@ export class Mic {
     const pitch = rms > MIN_RMS && (rms > this.noise * 2 || now - this.lastOnset < 1.5) ? this.yin() : { f: 0, clarity: 0 };
     if (this.precise && pitch.f && pitch.clarity > 0.8) { const fr = this.refine(pitch.f); if (fr) pitch.f = fr; }
     const ph = this.pHist || (this.pHist = []); ph.push([now, pitch.f && pitch.clarity > 0.8 ? 69 + 12 * Math.log2(pitch.f / this.a4) : null]); if (ph.length > 12) ph.shift();
-    return { time: now, rms, flux, onset, lastOnset: this.lastOnset, f: pitch.f, clarity: pitch.clarity, midi: pitch.f ? 69 + 12 * Math.log2(pitch.f / this.a4) : null };
+    const out = { time: now, rms, flux, onset, lastOnset: this.lastOnset, f: pitch.f, clarity: pitch.clarity, midi: pitch.f ? 69 + 12 * Math.log2(pitch.f / this.a4) : null };
+    if (this.rec) this.rec.frames.push([+(now - this.rec.t0).toFixed(3), +rms.toFixed(5), +sf.toFixed(4), onset ? 1 : 0, out.midi == null ? null : +out.midi.toFixed(2), +pitch.clarity.toFixed(2), +this.noise.toFixed(6)]);
+    return out;
   }
 
   yin() {
@@ -334,11 +381,18 @@ export class Mic {
     const has = (m) => !!others && others.includes(m);
     const fr = this.frame;
     if (!fr || fr.rms < MIN_RMS) return false;
+    const P = SENS[this.sens] || SENS[2];
     const fresh = this.preMag && fr.time - this.lastOnset < 0.5;
-    // must be newly plucked: louder than just before the last onset (a note still ringing doesn't count)
-    if (fresh && this.salience(midi).all < 1.25 * this.salience(midi, this.preMag).all) return false;
-    // a string keeps sounding; a knock on the body dies within a few hundredths of a second
-    if (fresh && fr.time - this.lastOnset < 0.05) return false;
+    // listen a moment before judging: a string keeps sounding, a knock on the body dies at once
+    if (fresh && fr.time - this.lastOnset < P.minT) return false;
+    // loud enough: a real pluck, not a brush of the strings (compared with how loud you usually pluck)
+    if (fresh) {
+      const lvl = this.onPeak || fr.rms;
+      if (lvl < P.abs) return false;
+      if (this.peaks.length >= 4) { const pk = this.peaks.slice().sort((a, b) => a - b), usual = pk[Math.floor(pk.length * 0.75)]; if (lvl < P.rel * usual) return false; }
+    }
+    // must be newly plucked: clearly louder than just before (a note still ringing doesn't count)
+    if (fresh && this.salience(midi).all < P.rise * this.salience(midi, this.preMag).all) return false;
     // a string holds its pitch; a voice slides around
     { const ps = (this.pHist || []).filter((q) => q[0] > this.lastOnset + 0.06 && q[1] != null && Math.abs(q[1] - midi) < 1).map((q) => q[1]);
       if (ps.length >= 3 && Math.max(...ps) - Math.min(...ps) > 0.45) return false;
@@ -358,7 +412,12 @@ export class Mic {
       // a plucked string has several partials; a thump on the body is a single tone
       const f1 = midiToFreq(midi, this.a4); let np = 0;
       for (let h = 1; h <= 6; h++) if (this.peak(h * f1, M) > dFloor * 8) np++;
-      if (np < 2) return false;
+      if (np < P.parts) return false;
+      // the note asked for must be the main new pitch, not a side effect of another note
+      let best = 0, bestM = midi;
+      for (let m = 40; m <= 88; m++) { const v = this.salience(m, M).all; if (v > best) { best = v; bestM = m; } }
+      const pc = (a, b) => ((((a - b) % 12) + 12) % 12) === 0;
+      if (!pc(bestM, midi) && !(others && others.some((o) => pc(bestM, o))) && s.all < 0.75 * best) return false;
     }
     if (fr.midi != null && fr.clarity > 0.75 && Math.abs(fr.midi - midi) < 0.5) return true;
     // a clear single pitch with a different note name (not just another octave) = the wrong note
