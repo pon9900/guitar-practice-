@@ -650,9 +650,13 @@ function waitFrame(fr) {
   $('#w-meter').style.width = clamp(Math.sqrt(fr.rms) * 260, 0, 100) + '%';
   const g = W.groups[W.gi];
   if (!g) return;
-  const want = g.notes.map((n) => noteName(n.midi)).join(' + ');
+  // chord notes the phone can't tell apart (octave doublings, a bass inside the guitar body's boom)
+  // are shown faded and not checked
+  const allM = g.notes.map((n) => n.midi);
+  const want = g.notes.map((n) => (g.notes.length > 1 && !mic.verifiable(n.midi, allM) ? `<span style="opacity:.45" title="ไมค์มือถือแยกเสียงนี้ไม่ได้ ไม่ตรวจ">${esc(noteName(n.midi))}*</span>` : esc(noteName(n.midi)))).join(' + ');
+  const unchecked = g.notes.length > 1 && g.notes.some((n) => !mic.verifiable(n.midi, allM));
   const heardName = fr.midi != null && fr.clarity > 0.8 ? noteName(Math.round(fr.midi)) : '…';
-  $('#w-heard').innerHTML = `ดีด <span style="color:var(--spruce)">${esc(want)}</span> <span class="hint">ได้ยิน ${esc(heardName)}</span>`;
+  $('#w-heard').innerHTML = `ดีด <span style="color:var(--spruce)">${want}</span> <span class="hint">ได้ยิน ${esc(heardName)}</span>` + (unchecked ? '<div class="hint" style="font-size:11px">* ไมค์มือถือแยกเสียงนี้ออกจากเสียงก้องของตัวกีตาร์ไม่ได้ เลยไม่ตรวจ (แต่ดีดให้ครบนะ)</div>' : '');
   if (fr.time < W.act) return;
   if (fr.lastOnset >= W.act - 0.03 && fr.time - fr.lastOnset < 0.45) {
     const all = g.notes.map((x) => x.midi), need = SENS[mic.sens].frames;
@@ -671,7 +675,7 @@ function waitFrame(fr) {
   const vn = g.notes.length <= 1 ? 1 : g.notes.filter((n) => mic.verifiable(n.midi, g.notes.map((x) => x.midi))).length;
   // (2–3 notes: all of them at the strict levels; big strums: a share — a phone can't pick out every string)
   const big = g.notes.length > 3;
-  const need = vn <= 1 ? 1 : big ? Math.max(2, Math.round(vn * SENS[mic.sens].chord)) : mic.sens <= 3 ? vn : vn - 1;
+  const need = vn <= 1 ? 1 : big ? Math.max(vn <= 2 ? 1 : 2, Math.round(vn * SENS[mic.sens].chord)) : mic.sens <= 3 ? vn : vn - 1;
   if (W.heard.size >= need) { if (mic.rec) mic.recNote({ ev: 'ok', midis: g.notes.map((n) => n.midi) }); W.done++; PR.addXP(1); BURST.push({ t: getCtx().currentTime, strings: g.notes.map((n) => n.string) }); $('#tabwrap').classList.add('ok'); setTimeout(() => $('#tabwrap').classList.remove('ok'), 160); W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; setTimeout(() => W.on && waitTarget(), 0); W.act = fr.time + 10; }
 }
 function waitFinish() {

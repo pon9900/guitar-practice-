@@ -130,6 +130,9 @@ export function click(when = 0, accent = false, vol = 0.7) {
 
 // ---------- microphone ----------
 const MIN_RMS = 0.00015;
+const BODY_LO = 75, BODY_HI = 135; // guitar body boom band, measured on a real classical guitar + iPhone
+const BODY2_LO = 160, BODY2_HI = 235; // its second boom band: weaker, but as loud as a quiet bass string's partial
+const inBoom = (fq) => (fq >= BODY_LO && fq <= BODY_HI) || (fq >= BODY2_LO && fq <= BODY2_HI);
 // mic sensitivity, 1 = strict … 5 = very sensitive (user setting)
 //  abs: quietest pluck accepted (RMS) • rel: share of your usual pluck loudness a pluck must reach
 //  rise: how much louder the note must get at the pluck • parts: partials that must be heard
@@ -206,7 +209,7 @@ export class Mic {
     this.mag = new Float32Array(this.an.frequencyBinCount);
     this.ds = new Float32Array(this.an.fftSize / 2);
     this.binHz = c.sampleRate / this.an.fftSize;
-    this.on = true; micActive = true; this.prevMag = null; this.fluxHist = []; this.lastOnset = -1; this.sfHist = []; this.sfInit = false; this.prevSf = 0; this.nInit = false; this.peaks = []; this.onPeak = 0; this.onPushed = true;
+    this.on = true; micActive = true; this.prevMag = null; this.fluxHist = []; this.lastOnset = -1; this.sfHist = []; this.sfInit = false; this.prevSf = 0; this.nInit = false; this.peaks = []; this.onPeak = 0; this.onPushed = true; this.sfPeaks = []; this.sfPk = 0;
     const loop = () => { if (!this.on) return; this.frame = this.analyze(); for (const fn of this.listeners) fn(this.frame); this.raf = requestAnimationFrame(loop); };
     this.raf = requestAnimationFrame(loop);
   }
@@ -255,17 +258,31 @@ export class Mic {
     const sf = this.shortFlux(rms);
     const sh = this.sfHist; sh.push(sf); if (sh.length > 40) sh.shift();
     const sMed = sh.slice().sort((a, b) => a - b)[sh.length >> 1] || 0;
-    const thr = sMed * 1.5 + 0.035;
+    // a ringing string makes the score flicker (on a real guitar ~0.4–0.9 against ~1–3.5 for a pluck), so
+    // besides the recent level, a pluck must reach a third of how strong your usual plucks score
+    const sp = this.sfPeaks || (this.sfPeaks = []);
+    const usualSf = sp.length >= 4 ? sp.slice().sort((a, b) => a - b)[Math.floor(sp.length * 0.75)] : 0;
+    const thr = Math.max(sMed * 1.5 + 0.035, usualSf * 0.33);
     let onset = false;
     if (sf > thr && (this.prevSf || 0) <= thr * 1.15 && rms > MIN_RMS && now - this.lastOnset > 0.07) {
-      onset = true; this.lastOnset = now;
+      onset = true; this.lastOnset = now; this.sfPk = sf;
       if (this.onPeak > 0 && !this.onPushed) { this.peaks.push(this.onPeak); if (this.peaks.length > 16) this.peaks.shift(); }
       this.onPeak = 0; this.onPushed = false;
       if (!this.preMag) this.preMag = new Float32Array(mag.length);
       this.preMag.set(this.lastMag || mag); // spectrum just before this pluck
+      this.avgN = 0; this.chordMemo = new Map();
+    }
+    // chords are judged on the sound 0.12–0.25 s after the pluck, averaged (steadier than single frames,
+    // and past the pluck's attack noise)
+    if (this.preMag && now - this.lastOnset >= 0.12 && now - this.lastOnset <= 0.25) {
+      if (!this.avgD || this.avgD.length !== mag.length) { this.avgD = new Float32Array(mag.length); this.avgA = new Float32Array(mag.length); }
+      if (!this.avgN) { this.avgD.fill(0); this.avgA.fill(0); }
+      for (let k = 0; k < mag.length; k++) { this.avgD[k] += Math.max(0, mag[k] - this.preMag[k]); this.avgA[k] += mag[k]; }
+      this.avgN++;
     }
     // loudness of the current pluck (peak shortly after it) and of your usual plucks
-    if (now - this.lastOnset < 0.15) this.onPeak = Math.max(this.onPeak || 0, rms);
+    if (now - this.lastOnset < 0.15) { this.onPeak = Math.max(this.onPeak || 0, rms); this.sfPk = Math.max(this.sfPk || 0, sf); }
+    else if (this.sfPk > 0) { (this.sfPeaks || (this.sfPeaks = [])).push(this.sfPk); if (this.sfPeaks.length > 16) this.sfPeaks.shift(); this.sfPk = 0; }
     else if (this.onPeak > 0 && !this.onPushed) { this.onPushed = true; this.peaks.push(this.onPeak); if (this.peaks.length > 16) this.peaks.shift(); }
     if (!this.lastMag) this.lastMag = new Float32Array(mag.length);
     this.lastMag.set(mag);
@@ -395,19 +412,33 @@ export class Mic {
     }
     return out;
   }
-  verifiable(midi, others) { return !others || others.length < 2 || this.usablePartials(midi, others).length > 0; }
+  verifiable(midi, others) { return !others || others.length < 2 || this.usablePartials(midi, others).some((u) => u.env || !inBoom(u.fq)); }
   // was this chord note itself plucked? A usable partial must stand out: above the floor and against the
   // loudest partial where it is alone; well above that note's next overtones where it sits on one
-  chordEvidence(midi, others, M, dFloor) {
-    let ref = 0; for (const o of others) { const fo = midiToFreq(o, this.a4); for (let h = 1; h <= 6; h++) ref = Math.max(ref, this.peak(h * fo, M)); }
+  chordEvidence(midi, others) {
+    const n = this.avgN, D = this.avgD.map((v) => v / n), A = this.avgA.map((v) => v / n);
+    const fl = []; for (let k = Math.floor(70 / this.binHz); k < Math.floor(3000 / this.binHz); k += 3) fl.push(D[k]); fl.sort((a, b) => a - b);
+    const dFloor = Math.max(fl[fl.length >> 1] || 1e-9, 1e-9);
+    // loudest partial of the chord, leaving out the body-boom band (it would swamp the comparison)
+    let ref = 0; for (const o of others) { const fo = midiToFreq(o, this.a4); for (let h = 1; h <= 6; h++) if (h * fo < BODY_LO || h * fo > BODY_HI) ref = Math.max(ref, this.peak(h * fo, D)); }
     for (const { fq, env } of this.usablePartials(midi, others)) {
-      const v = this.peak(fq, M);
-      if (v < dFloor * 10) continue;
-      if (!env) { if (v >= 0.12 * ref) return true; continue; }
-      if (v > 3 * Math.max(...env.map((x) => this.peak(x)))) return true; // (overtones as heard now: notes still ringing can't hide them)
+      const v = this.peak(fq, D);
+      if (v < dFloor * 6) continue;
+      // alone there: it must have come up with this pluck and hold, and reach a small share of the
+      // loudest partial (small: through a phone mic a bass string sounds far quieter than the melody).
+      // The guitar body booms at ~75–135 Hz and ~160–235 Hz on every pluck (measured on a real guitar
+      // through an iPhone), as loud as a bass string's partial there: nothing in those bands proves a note.
+      if (!env) {
+        if (inBoom(fq)) continue;
+        if (v >= 0.015 * ref && this.peak(fq, A) > 3 * this.peak(fq, this.preMag)) return true;
+        continue;
+      }
+      // on another note's overtone: well above that note's next overtones (a lone string's don't jump like that)
+      if (v > 3 * Math.max(...env.map((x) => this.peak(x, A)))) return true;
     }
     return false;
   }
+
   salience(midi, mag = this.mag) {
     const f0 = midiToFreq(midi, this.a4);
     let odd = 0, even = 0;
@@ -459,8 +490,13 @@ export class Mic {
       if (!pc(bestM, midi) && !(others && others.some((o) => pc(bestM, o))) && s.all < 0.75 * best) return false;
       // in a chord, one string's overtones land on other chord notes' partials; each note must be heard
       // on partials that belong only to it, or plucking one string would pass the whole chord
-      // (judged right after the pluck: later the upper overtones of a lone string die away and skew it)
-      if (others && others.length > 1 && (fr.time - this.lastOnset > 0.22 || !this.chordEvidence(midi, others, M, dFloor))) return false;
+      // chords: decided once, on the sound averaged over 0.12–0.25 s after the pluck (see analyze)
+      if (others && others.length > 1) {
+        if (fr.time - this.lastOnset < 0.25 || this.avgN < 3) return false;
+        const key = midi + '|' + others.join(',');
+        if (!this.chordMemo.has(key)) this.chordMemo.set(key, this.chordEvidence(midi, others));
+        if (!this.chordMemo.get(key)) return false;
+      }
     }
     if (fr.midi != null && fr.clarity > 0.75 && Math.abs(fr.midi - midi) < 0.5) return true;
     // a clear single pitch with a different note name (not just another octave) = the wrong note
@@ -482,13 +518,15 @@ export class Mic {
     const me = chordy ? low2(midi) : s.all;
     // must be a tone (energy on the partials, not in between): knocks, taps and noise are spread evenly
     { const f = midiToFreq(midi, this.a4); let on = 0, off = 0;
-      for (let h = 1; h <= 5; h++) { on += this.peak(h * f, M); const mid = (h + 0.5) * f; if (!taken(mid)) off += this.peak(mid, M); }
-      if (on < 2 * off) return false; }
+      // (gaps below 250 Hz are left out: the guitar body booms there on every pluck)
+      let nOff = 0;
+      for (let h = 1; h <= 8 && nOff < 5; h++) { const mid = (h + 0.5) * f; if (mid < 250 || taken(mid)) continue; on += this.peak(h * f, M) + this.peak((h + 1) * f, M); off += 2 * this.peak(mid, M); nOff++; }
+      if (!chordy && nOff >= 2 && on < 2 * off) return false; } // (chords: the chord check above covers it)
     if (me < 1.3 * Math.max(has(midi + 1) ? 0 : up, has(midi - 1) ? 0 : dn)) return false;
-    if (s.odd < 0.35 * s.even && !has(midi + 12)) return false; // probably the octave above
+    if (!chordy && s.odd < 0.35 * s.even && !has(midi + 12)) return false; // probably the octave above
     const f0 = midiToFreq(midi, this.a4);
     const sub = this.peak(f0 * 0.5, M) + this.peak(f0 * 1.5, M) + this.peak(f0 * 2.5, M);
-    if (sub > 0.6 * s.odd && midi - 12 >= 40 && !has(midi - 12) && !has(midi - 19) && !has(midi - 24)) return false; // probably the octave below
+    if (!chordy && sub > 0.6 * s.odd && midi - 12 >= 40) return false; // probably the octave below (single notes; chords are checked above)
     return true;
   }
 
