@@ -4,6 +4,7 @@ import { midiToFreq } from './music.js';
 let ctx = null, master = null;
 const cache = new Map();
 let noiseBuf = null;
+const practiceTicks = new Map();
 
 function setSession(type) {
   try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* not supported */ }
@@ -18,7 +19,7 @@ function build() {
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -12; comp.ratio.value = 4;
   master.connect(comp).connect(ctx.destination);
-  cache.clear(); noiseBuf = null;
+  cache.clear(); noiseBuf = null; practiceTicks.clear();
 }
 export function getCtx() {
   if (!ctx || ctx.state === 'closed') build();
@@ -129,6 +130,33 @@ export function click(when = 0, accent = false, vol = 0.7) {
   return s;
 }
 
+// Short tonal click, independent of the filtered noise / compressor path.
+// The direct output is intentionally bounded; this cannot override OS audio routing.
+export function practiceClick(when=0,accent=false,volume=0.8){
+  const c=getCtx(), key=accent?1:0;
+  let buf=practiceTicks.get(key);
+  if(!buf){
+    const sr=c.sampleRate,len=Math.max(1,Math.round(sr*0.033));
+    buf=c.createBuffer(1,len,sr);
+    const d=buf.getChannelData(0),freq=accent?2800:1800;
+    for(let i=0;i<len;i++){
+      const t=i/sr,env=Math.min(1,t/0.0015)*Math.exp(-t/0.008)*(1-i/len);
+      d[i]=Math.sin(2*Math.PI*freq*t)*env*0.65;
+    }
+    practiceTicks.set(key,buf);
+  }
+  const node=c.createBufferSource(),gain=c.createGain();
+  node.buffer=buf;gain.gain.value=Math.max(0,Math.min(1,volume))*(accent?0.8:0.62);
+  node.connect(gain).connect(c.destination);node.start(Math.max(when,c.currentTime));
+  return node;
+}
+export function restoreDuplexAudio(){
+  const c=getCtx();
+  if(micActive)setSession('play-and-record');
+  if(c.state!=='running')c.resume().catch(()=>{});
+  return c;
+}
+
 // ---------- microphone ----------
 const MIN_RMS = 0.00015;
 const BODY_LO = 75, BODY_HI = 135; // guitar body boom band, measured on a real classical guitar + iPhone
@@ -214,6 +242,7 @@ export class Mic {
       c = getCtx();
       this.stream = stream;
       this.attach(c.createMediaStreamSource(stream));
+      restoreDuplexAudio(); // iOS may interrupt the context while granting microphone access
       return true;
     } catch (e) {
       if (generation !== this.generation) { if (stream) stream.getTracks().forEach(t => t.stop()); return false; }
