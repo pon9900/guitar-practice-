@@ -16,9 +16,18 @@ const shapes = {
  '-1,2,1,2,0,2':[0,2,1,3,0,4],
  '-1,-1,3,2,1,0':[0,0,3,2,1,0]
 };
+// Wait mode follows the actual target, not the interpolated TAB animation.
+export function chordDisplayBeat(beat,target,dragging=false){
+ return !dragging&&target&&Number.isFinite(target.t)?target.t:beat;
+}
+export function chordIndex(song,beat){
+ const cs=song.chords||[];if(!cs.length)return -1;
+ let lo=0,hi=cs.length-1;
+ while(lo<hi){const mid=(lo+hi+1)>>1;if(cs[mid].t<=beat+0.001)lo=mid;else hi=mid-1;}
+ return lo;
+}
 export function chordModel(song,beat) {
- const cs=song.chords||[];if(!cs.length)return null;
- let i=0;while(i+1<cs.length&&cs[i+1].t<=beat+0.001)i++;
+ const cs=song.chords||[],i=chordIndex(song,beat);if(i<0)return null;
  const cur=cs[i], end=cs[i+1]?.t??song.total;
  const notes=song.notes.filter(n=>n.t>=cur.t-0.001&&n.t<end-0.001);
  const lanes=Array.from({length:6},(_,k)=>{const string=6-k,frets=[...new Set(notes.filter(n=>n.string===string).map(n=>n.fret))].sort((a,b)=>a-b);return {string,frets};});

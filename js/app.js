@@ -3,7 +3,7 @@ import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onset
 import { getCtx, unlockAudio, pluck, click, practiceClick, restoreDuplexAudio, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js';
 import * as PR from './progress.js';
 import { makeBeatClock, drainBeatClock } from './beat-clock.js';
-import { chordModel } from './chord-coach.js';
+import { chordModel, chordIndex, chordDisplayBeat } from './chord-coach.js';
 import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js';
 
 const $ = (s) => document.querySelector(s);
@@ -340,6 +340,8 @@ async function openSong(entry) {
   syncSongUI();
   show('song');
   if (S.loop) S.beat = song.measures[S.la].t;
+  if(chordMode)drawChordCoach(S.beat);
+  $('#v-song').scrollTop=0;
 }
 function saveCfg() { if (!S.entry) return; Object.assign(S.cfg, { speed: S.speed, loop: S.loop, la: S.la, lb: S.lb }); LS.set('song:' + S.entry.key, S.cfg); }
 function syncPracticeClick() {
@@ -533,7 +535,9 @@ function drawTab() {
     S.beat = beat;
   } else if (W.on && W.anim != null && dragX == null) { const l=S.tabLayout, d=l.x(W.anim)-l.x(S.beat); S.beat=Math.abs(d)<0.5?W.anim:l.beat(l.x(S.beat)+d*0.4); beat=S.beat; }
   g.fillStyle = '#120c0a'; g.fillRect(0, 0, Wd, H);
-  const top = 34, bot = H - 18, gap = (bot - top) / 5, px = Math.round(Wd * 0.28), ppb = S.ppb;
+  const compact=!!song.chords?.length;
+  const top = compact?26:34, bot = H - 18, gap = (bot - top) / 5, px = Math.round(Wd * 0.28), ppb = S.ppb;
+  const noteH=compact?Math.min(24,Math.max(16,gap-4)):24, halfH=noteH/2;
   const layout = S.tabLayout, origin = layout.x(beat), at = t => px + layout.x(t) - origin;
   const b0 = layout.beat(origin - px), b1 = layout.beat(origin + Wd - px);
   if (S.loop) { const [a, b] = loopRange(); g.fillStyle = 'rgba(239,199,126,.07)'; g.fillRect(at(a), top - 12, at(b)-at(a), bot - top + 24); }
@@ -564,15 +568,15 @@ function drawTab() {
     let fill = past ? '#3a2a24' : col;
     if (selected) fill = n.ids.every(id=>W.heard.has(id)) ? '#ffffff' : col;
     else if (W.on && n.t < (target ? target.t : 1e9) - 1e-3) fill = '#3a2a24';
-    if (fl > 0) { const e = 4 + 6 * fl; g.globalAlpha = 0.35 * fl; rrect(g, x - w / 2 - e, y - 12 - e, w + e * 2, 24 + e * 2, 7 + e); g.fillStyle = col; g.fill(); g.globalAlpha = 1; fill = mix(col, fl); }
-    rrect(g, x - w / 2, y - 12, w, 24, 7); g.fillStyle = fill; g.fill();
-    if (selected) { const pulse = 2 + Math.sin(now * 6); g.strokeStyle = '#fff'; g.lineWidth = 2; rrect(g, x - w / 2 - pulse, y - 12 - pulse, w + pulse * 2, 24 + pulse * 2, 9); g.stroke(); }
+    if (fl > 0) { const e = 4 + 6 * fl; g.globalAlpha = 0.35 * fl; rrect(g, x - w / 2 - e, y - halfH - e, w + e * 2, noteH + e * 2, 7 + e); g.fillStyle = col; g.fill(); g.globalAlpha = 1; fill = mix(col, fl); }
+    rrect(g, x - w / 2, y - halfH, w, noteH, 7); g.fillStyle = fill; g.fill();
+    if (selected) { const pulse = 2 + Math.sin(now * 6); g.strokeStyle = '#fff'; g.lineWidth = 2; rrect(g, x - w / 2 - pulse, y - halfH - pulse, w + pulse * 2, noteH + pulse * 2, 9); g.stroke(); }
     g.fillStyle = past ? '#8a7464' : '#1a0f0a'; g.font = '700 15px -apple-system,system-ui,sans-serif'; g.fillText(txt, x, y + 1);
   }
   g.font = '600 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'left';
   for (let s = 1; s <= 6; s++) { g.fillStyle = '#120c0acc'; g.fillRect(0, top + (s - 1) * gap - 8, 18, 16); g.fillStyle = STR_COL[s - 1]; g.fillText(strName(s, song.tuning), 5, top + (s - 1) * gap + 1); }
   if (countIn > 0) { g.fillStyle = 'rgba(18,12,10,.6)'; g.fillRect(0, 0, Wd, H); g.fillStyle = '#efc77e'; g.font = '700 72px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(String(countIn), Wd / 2, H / 2); }
-  if (song.chords?.length) drawChordCoach(target ? target.t : beat);
+  if (song.chords?.length) drawChordCoach(chordDisplayBeat(beat,target,dragX!=null));
   else if (song.kind) drawFretboard(beat, tset);
   drawBursts(g, now, px, top, gap, beat, ppb);
   const mi = measureAt(Math.min(beat, song.total - 1e-3)), pos = `ห้อง ${mi + 1} / ${song.measures.length}`;
@@ -585,7 +589,7 @@ function chordAt(beat) { const cs = S.song.chords || []; let c = null, nx = null
 const COACH={key:'',song:null,models:new Map()};
 function drawChordCoach(beat) {
   const song=S.song, cs=song.chords;
-  let i=0;while(i+1<cs.length&&cs[i+1].t<=beat+0.001)i++;
+  const i=chordIndex(song,beat);if(i<0)return;
   if(COACH.song!==song){COACH.song=song;COACH.models.clear();COACH.key='';}
   if(COACH.key===String(i))return;
   COACH.key=String(i);
@@ -623,8 +627,14 @@ function drawChordCoach(beat) {
   }
   svg+='</svg>';
   $('#cc-diagram').innerHTML=svg;
+  $('#live-chord-name').textContent=cur.name;
 }
 
+$('#cc-detail').addEventListener('click',()=>{
+  const box=$('#chord-coach'), expanded=box.classList.toggle('expanded');
+  $('#cc-detail').setAttribute('aria-expanded',String(expanded));
+  $('#cc-detail').textContent=expanded?'ย่อวิธีจับ':'วิธีจับละเอียด';
+});
 const FB = { key: '' };
 function drawFretboard(beat, tset) {
   const song = S.song, cv = $('#fb');
@@ -754,6 +764,7 @@ function waitTarget(continuing = false) {
   if (g && mic.rec) mic.recNote({ ev: 'target', midis: g.notes.map((n) => n.midi) });
   if (!g) { waitFinish(); return; }
   W.anim = g.t;
+  if(S.song.chords?.length)drawChordCoach(g.t);
   $('#w-prog').textContent = `${W.gi + 1} / ${W.groups.length}`;
 }
 function waitFrame(fr) {
@@ -803,6 +814,7 @@ function waitStop() {
   cancelMicStart('wait');
   stopWaitClock();
   if (!W.on) return;
+  if(W.anim!=null&&dragX==null)S.beat=W.anim;
   W.on = false; W.anim = null; if (W.unsub) W.unsub(); W.unsub = null;
   if (mic.rec) recFinish();
   mic.stop(); setPlayIcon(); keepAwake(false); updateWaitRhythm();
