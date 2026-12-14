@@ -267,8 +267,8 @@ document.addEventListener('click', async (ev) => {
     yes.onclick = async () => { await DB.del(del.dataset.del); closeSheet(); renderLibrary(); };
     return;
   }
-  const card = ev.target.closest('.song');
-  if (card) openSong(entries[card.dataset.k]);
+  const card = ev.target.closest('button[data-k]');
+  if (card && entries[card.dataset.k]) openSong(entries[card.dataset.k]);
 });
 
 function pickPart(parts, def) {
