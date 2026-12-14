@@ -444,7 +444,7 @@ function togglePracticeClick(){
   if(S.click){
     if(S.playing||W.on){const c=getCtx();if(c.state!=='running')c.resume().catch(()=>{});}
     if(W.on)startWaitClock();
-    else if(S.playing)tickPracticeClock(P.metro,getCtx().currentTime,0.72);
+    else if(S.playing&&P.metro?.clock){const now=getCtx().currentTime,c=P.metro.clock;c.cycle=0;c.index=0;c.when=Math.max(c.when,now+0.01);tickPracticeClock(P.metro,now,0.72);}
   }else{if(P.metro)stopClicks(P.metro);stopWaitClock();}
   syncPracticeClick();
 }
@@ -684,14 +684,14 @@ async function waitStart() {
   unlockAudio(); metroStop();
   if (!await beginMic('wait', () => view === 'song' && S.mode === 'wait' && !G.on)) return;
   W.on = true; W.groups = waitGroups(); W.unsub = mic.listen(waitFrame); W.done = 0; W.skips = 0; W.start = W.groups.findIndex((g) => g.t >= S.beat - 1e-3);
-  waitJump(); if(W.on&&S.click)startWaitClock(); setPlayIcon(); keepAwake(true);
+  waitJump(); setPlayIcon(); keepAwake(true);
 }
 function waitJump() {
   if (!W.on) return;
   W.groups = waitGroups();
   let gi = W.groups.findIndex((g) => g.t >= S.beat - 1e-3);
   if (gi < 0) gi = 0;
-  W.gi = gi; W.consumed = -Infinity; waitTarget();
+  W.gi = gi; W.consumed = -Infinity; waitTarget(); if(W.on&&S.click)startWaitClock();
 }
 // ---- mic sensitivity (shared by "wait" and the game) ----
 const SENS_L = ['', 'เข้มมาก', 'เข้ม', 'กลาง', 'ไว', 'ไวมาก'];
