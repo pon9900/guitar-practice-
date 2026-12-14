@@ -249,6 +249,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 .practice-rhythm{display:flex;align-items:center;gap:9px;margin:0 0 10px}.practice-rhythm .btn{flex:none;min-height:44px;font-size:13px;border:1px solid var(--line)}.practice-rhythm .btn.on{background:var(--spruce);color:#271b10;border-color:var(--spruce)}.practice-rhythm .hint{font-size:11px}.chord-mode .practice-rhythm{order:4;margin:0}
+.practice-rhythm{display:grid;gap:6px}.rhythm-controls{display:flex;gap:8px}.rhythm-controls .btn{flex:1}.rhythm-status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}.rhythm-status i{display:block;width:10px;height:10px;background:var(--line);border-radius:50%;flex:none}.rhythm-status i.on{background:var(--spruce);box-shadow:0 0 8px var(--spruce)}.rhythm-version{margin-left:auto;color:var(--dim);font-size:11px}
 </style>
 </head>
 <body>
@@ -310,7 +311,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
       <button class="round pri" id="play" aria-label="เล่น"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
       <div class="slider"><label><span>ความเร็ว</span><span id="spd-l">100%</span></label><input id="spd" type="range" min="25" max="150" step="5" value="100"></div>
     </div>
-    <div class="practice-rhythm"><button type="button" class="btn" id="practice-click" aria-pressed="false">เมโทรนอม ปิด</button><span class="hint">เล่นตาม BPM • โหมดใช้ไมค์แนะนำหูฟัง</span></div>
+    <div class="practice-rhythm"><div class="rhythm-controls"><button type="button" class="btn" id="practice-click" aria-pressed="false">เมโทรนอม ปิด</button><button type="button" class="btn" id="practice-test">♪ ทดสอบเสียง</button></div><div class="rhythm-status"><i id="practice-light" aria-hidden="true"></i><span id="practice-status">เมโทรนอมปิด</span><span class="rhythm-version">v05</span></div><span class="hint">ใช้ไมค์พร้อมเสียงจังหวะ แนะนำหูฟัง</span></div>
     <div class="card waitbox" id="waitbox">
       <div class="row" style="justify-content:space-between"><span class="hint">ได้ยินเสียง</span><span class="hint" id="w-prog"></span></div>
       <div class="meter"><i id="w-meter"></i><b id="w-thr"></b></div>

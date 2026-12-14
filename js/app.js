@@ -1,6 +1,6 @@
 // app.js — UI for the classical guitar practice app
 import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js';
-import { getCtx, unlockAudio, pluck, click, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js';
+import { getCtx, unlockAudio, pluck, click, practiceClick, restoreDuplexAudio, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js';
 import * as PR from './progress.js';
 import { makeBeatClock, drainBeatClock } from './beat-clock.js';
 import { chordModel } from './chord-coach.js';
@@ -346,6 +346,7 @@ function syncPracticeClick() {
   setSw($('#o-click'), S.click);
   const b=$('#practice-click'); b.classList.toggle('on',S.click); b.setAttribute('aria-pressed',String(S.click));
   b.textContent='เมโทรนอม '+(S.click?'เปิด':'ปิด');
+  updateWaitRhythm();
 }
 function syncSongUI() {
   const s = S.song;
@@ -385,7 +386,7 @@ function play(withCount = S.count) {
   S.playing = true;
   clearInterval(P.timer); P.timer = setInterval(tick, 25); tick();
   { clearTimeout(P.warm); const ms = [...new Set(song.notes.slice(P.idx).map((n) => n.midi))]; const w = () => { if (!S.playing || !ms.length) return; warmPluck(ms.shift()); P.warm = setTimeout(w, 40); }; P.warm = setTimeout(w, 40); }
-  setPlayIcon(); keepAwake(true);
+  setPlayIcon(); keepAwake(true); updateWaitRhythm();
   clearTimeout(P.watch);
   P.watch = setTimeout(() => { if (S.playing && !audioRunning()) { pause(); toast('เปิดเสียงไม่สำเร็จ แตะ ▶ อีกครั้ง (ถ้ายังไม่ได้ ให้ปิดแอปแล้วเปิดใหม่)', 4500); } }, 1200);
 }
@@ -422,7 +423,7 @@ function pause() {
   for (const x of P.srcs) { try { x.s.stop(); } catch (e) {} }
   for (const s of P.clicks || []) { try { s.stop(); } catch (e) {} }
   P.srcs = []; P.clicks = []; if(P.metro){stopClicks(P.metro);P.metro=null;}
-  setPlayIcon(); keepAwake(false);
+  setPlayIcon(); keepAwake(false); updateWaitRhythm();
 }
 function restartIfPlaying() { if (S.playing) { pause(); play(false); } }
 function stopAll() { pause(); waitStop(); }
@@ -443,13 +444,22 @@ function togglePracticeClick(){
   S.click=!S.click;LS.set('practice-click',S.click);
   if(S.click){
     if(S.playing||W.on){const c=getCtx();if(c.state!=='running')c.resume().catch(()=>{});}
-    if(W.on)startWaitClock();
+    if(W.on){restoreDuplexAudio();startWaitClock();}
     else if(S.playing&&P.metro?.clock){const now=getCtx().currentTime,c=P.metro.clock;c.cycle=0;c.index=0;c.when=Math.max(c.when,now+0.01);tickPracticeClock(P.metro,now,0.72);}
   }else{if(P.metro)stopClicks(P.metro);stopWaitClock();}
   syncPracticeClick();
 }
 $('#o-click').addEventListener('click',togglePracticeClick);
 $('#practice-click').addEventListener('click',togglePracticeClick);
+$('#practice-test').addEventListener('click',()=>{
+  // A separate user gesture can unlock audio after iOS microphone permission.
+  const c=W.on?restoreDuplexAudio():unlockAudio();
+  const t=c.currentTime+0.025;
+  if(W.on&&S.click){startWaitClock();}
+  else {practiceClick(t,true,0.85);practiceClick(t+0.28,false,0.85);}
+  if(W.on) updateWaitRhythm();
+  toast(c.state==='running'?'ส่งเสียงทดสอบแล้ว • หากไม่ได้ยิน ลองเพิ่มเสียงหรือใช้หูฟัง':'เสียงยังถูกพักอยู่ • แตะทดสอบอีกครั้งหลังอนุญาตไมค์',3500);
+});
 $('#o-count').addEventListener('click', () => { S.count = !S.count; syncSongUI(); });
 $$('[data-l]').forEach((b) => b.addEventListener('click', () => {
   const n = S.song.measures.length, k = b.dataset.l;
@@ -684,7 +694,7 @@ async function waitStart() {
   unlockAudio(); metroStop();
   if (!await beginMic('wait', () => view === 'song' && S.mode === 'wait' && !G.on)) return;
   W.on = true; W.groups = waitGroups(); W.unsub = mic.listen(waitFrame); W.done = 0; W.skips = 0; W.start = W.groups.findIndex((g) => g.t >= S.beat - 1e-3);
-  waitJump(); setPlayIcon(); keepAwake(true);
+  waitJump(); setPlayIcon(); keepAwake(true); updateWaitRhythm();
 }
 function waitJump() {
   if (!W.on) return;
@@ -795,7 +805,7 @@ function waitStop() {
   if (!W.on) return;
   W.on = false; W.anim = null; if (W.unsub) W.unsub(); W.unsub = null;
   if (mic.rec) recFinish();
-  mic.stop(); setPlayIcon(); keepAwake(false);
+  mic.stop(); setPlayIcon(); keepAwake(false); updateWaitRhythm();
   $('#w-heard').textContent = 'แตะ ▶ เพื่อเริ่มฟังไมค์'; $('#w-meter').style.width = '0';
 }
 $('#w-hint').addEventListener('click', () => {
@@ -865,17 +875,46 @@ function tickPracticeClock(owner,now,volume){
   if(!owner)return;
   for(const b of drainBeatClock(owner.clock,now))scheduledClick(owner,b.time,b.accent,volume);
 }
+function updateWaitRhythm(){
+  const el=$('#practice-status');if(!el)return;
+  let msg=S.click?'พร้อม • กดเล่นเพื่อเริ่มจังหวะ':'เมโทรนอมปิด',lit=false;
+  if(W.on&&S.click){
+    const c=getCtx(),m=W.metro;
+    if(c.state!=='running')msg='เสียงถูกพัก • แตะทดสอบเสียง';
+    else if(!m?.clock)msg='ยังไม่มีจังหวะ';
+    else {
+      const now=c.currentTime;
+      while(m.pending.length&&m.pending[0].time<=now){const beat=m.pending.shift();m.last=beat.time;m.count++;m.accent=beat.accent;}
+      lit=now-m.last<0.12;
+      msg='จังหวะทำงาน • '+m.count+' ครั้ง';
+    }
+  }else if(S.playing&&S.click)msg='เล่นตาม BPM';
+  if(el.textContent!==msg)el.textContent=msg;
+  $('#practice-light').classList.toggle('on',lit);
+}
 function stopWaitClock(){
   clearInterval(W.metroTimer);W.metroTimer=0;
   if(W.metro){stopClicks(W.metro);W.metro=null;}
+  updateWaitRhythm();
 }
 function startWaitClock(){
   stopWaitClock();if(!W.on||!S.click)return;
-  const now=getCtx().currentTime,[lo,hi]=loopRange();
+  const c=restoreDuplexAudio(),now=c.currentTime,[lo,hi]=loopRange();
   const target=W.groups[W.gi]?.t??S.beat;
   const start=clamp(S.song.measures[measureAt(target)].t,lo,hi);
-  W.metro={clock:practiceClock(start>=hi?lo:start,now+0.06,true)};
-  const tick=()=>{if(W.on&&S.click)tickPracticeClock(W.metro,getCtx().currentTime,0.48);};
+  W.metro={clock:practiceClock(start>=hi?lo:start,now+0.06,true),pending:[],count:0,last:-Infinity};
+  const tick=()=>{
+    if(!W.on||!S.click||!W.metro)return;
+    const c=getCtx(),m=W.metro;
+    if(c.state==='running'){
+      for(const b of drainBeatClock(m.clock,c.currentTime)){
+        const node=practiceClick(b.time,b.accent,0.85);
+        if(!m.clicks)m.clicks=new Set();const set=m.clicks;set.add(node);node.onended=()=>set.delete(node);
+        m.pending.push(b);
+      }
+    }
+    updateWaitRhythm();
+  };
   tick();W.metroTimer=setInterval(tick,25);
 }
 function stopClicks(owner) {
