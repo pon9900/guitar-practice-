@@ -126,6 +126,7 @@ export function click(when = 0, accent = false, vol = 0.7) {
   const g = c.createGain(); g.gain.value = (accent ? 1.6 : 1) * vol * 3;
   s.connect(bp).connect(g).connect(master);
   s.start(t);
+  return s;
 }
 
 // ---------- microphone ----------
@@ -148,14 +149,20 @@ export const SENS = {
 export class Mic {
   constructor() {
     this.on = false; this.a4 = 440; this.listeners = new Set();
+    this.generation = 0; this.pending = null; this.recPending = false;
     this.prevMag = null; this.fluxHist = []; this.lastOnset = -1; this.noise = 1e-4; this.sfHist = [];
     this.sens = 2; this.peaks = []; this.onPeak = 0; this.onPushed = true; this.rec = null;
   }
   // ---- record what the app hears (raw mic input + what it decided), to tune detection on real sound ----
   async recStart(maxSec = 40, onAutoStop) {
     if (!this.on || !this.src) throw new Error('mic off');
-    const c = getCtx();
-    if (this.wlCtx !== c) { await c.audioWorklet.addModule('js/rec-worklet.js'); this.wlCtx = c; }
+    if (this.rec || this.recPending) throw new Error('recording already active');
+    const c = getCtx(), generation = this.generation, source = this.src;
+    this.recPending = true;
+    try {
+      if (this.wlCtx !== c) { await c.audioWorklet.addModule('js/rec-worklet.js'); this.wlCtx = c; }
+      if (!this.on || generation !== this.generation || source !== this.src) throw new Error('mic stopped');
+    } finally { if (generation === this.generation) this.recPending = false; }
     const node = new AudioWorkletNode(c, 'gp-rec'), z = c.createGain(); z.gain.value = 0;
     this.src.connect(node); node.connect(z); z.connect(c.destination);
     const r = { node, z, chunks: [], n: 0, max: Math.round(maxSec * c.sampleRate), sr: c.sampleRate, t0: c.currentTime, frames: [], events: [], sens: this.sens, ua: navigator.userAgent };
@@ -179,23 +186,40 @@ export class Mic {
     return { wav, log, secs: n / r.sr };
   }
   async start() {
-    let c = getCtx();
-    if (this.on) return;
-    if (this.testUrl) { // automated tests: feed a recording instead of the microphone
-      const ab = await (await fetch(this.testUrl)).arrayBuffer();
-      const buf = await c.decodeAudioData(ab);
-      const s = c.createBufferSource(); s.buffer = buf;
-      this.attach(s); s.start(); this.testSrc = s;
-      return;
+    if (this.on) return true;
+    if (this.pending) return this.pending;
+    const generation = ++this.generation;
+    const pending = this.startInternal(generation);
+    this.pending = pending;
+    try { return await pending; }
+    finally { if (this.pending === pending) this.pending = null; }
+  }
+  async startInternal(generation) {
+    let c = getCtx(), stream = null;
+    try {
+      if (this.testUrl) {
+        const ab = await (await fetch(this.testUrl)).arrayBuffer();
+        const buf = await c.decodeAudioData(ab);
+        if (generation !== this.generation) return false;
+        const s = c.createBufferSource(); s.buffer = buf;
+        this.attach(s); this.testSrc = s; s.start();
+        return true;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('เบราว์เซอร์นี้ใช้ไมค์ไม่ได้ (ต้องเปิดผ่าน https หรือเพิ่มลงหน้าจอโฮม)');
+      micActive = true;
+      setSession('play-and-record');
+      if (ctx.state !== 'running') { try { ctx.close().catch(() => {}); } catch (e) {} build(); ctx.resume().catch(() => {}); }
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      if (generation !== this.generation) { stream.getTracks().forEach(t => t.stop()); return false; }
+      c = getCtx();
+      this.stream = stream;
+      this.attach(c.createMediaStreamSource(stream));
+      return true;
+    } catch (e) {
+      if (generation !== this.generation) { if (stream) stream.getTracks().forEach(t => t.stop()); return false; }
+      this.stop();
+      throw e;
     }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('เบราว์เซอร์นี้ใช้ไมค์ไม่ได้ (ต้องเปิดผ่าน https หรือเพิ่มลงหน้าจอโฮม)');
-    micActive = true; // so a rebuilt context keeps the recording session
-    setSession('play-and-record');
-    if (ctx.state !== 'running') { try { ctx.close(); } catch (e) { /* ignore */ } build(); ctx.resume().catch(() => {}); }
-    try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
-    catch (e) { micActive = false; setSession('playback'); throw e; }
-    c = getCtx(); // the context may have been rebuilt above
-    this.attach(c.createMediaStreamSource(this.stream));
   }
   // also used by tests to feed recorded audio instead of the microphone
   attach(node) {
@@ -210,17 +234,20 @@ export class Mic {
     this.ds = new Float32Array(this.an.fftSize / 2);
     this.binHz = c.sampleRate / this.an.fftSize;
     this.on = true; micActive = true; this.prevMag = null; this.fluxHist = []; this.lastOnset = -1; this.sfHist = []; this.sfInit = false; this.prevSf = 0; this.nInit = false; this.peaks = []; this.onPeak = 0; this.onPushed = true; this.sfPeaks = []; this.sfPk = 0;
-    const loop = () => { if (!this.on) return; this.frame = this.analyze(); for (const fn of this.listeners) fn(this.frame); this.raf = requestAnimationFrame(loop); };
+    this.preMag = null; this.lastMag = null; this.pHist = []; this.avgN = 0; this.chordMemo = new Map(); this.sfL = null; this.yd = null; this.frame = null; this.dFor = null;
+    let last = -Infinity;
+    const loop = () => { if (!this.on) return; this.raf = requestAnimationFrame(loop); const t = getCtx().currentTime; if(t-last<0.012) return; last=t; this.frame = this.analyze(); for (const fn of this.listeners) { if (!this.on) break; fn(this.frame); } };
     this.raf = requestAnimationFrame(loop);
   }
   stop() {
     if (this.rec) this.recStop();
+    ++this.generation; this.pending = null; this.recPending = false;
     this.on = false; micActive = false; cancelAnimationFrame(this.raf);
     try { this.src && this.src.disconnect(); } catch (e) {}
     try { this.testSrc && this.testSrc.stop(); } catch (e) {}
     this.testSrc = null;
     if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
-    this.stream = null; this.src = null;
+    this.stream = null; this.src = null; this.frame = null;
     setSession('playback');
   }
   listen(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
@@ -448,6 +475,13 @@ export class Mic {
   // Is this note sounding right now? (works for single notes and chords)
   // others: the other notes that should sound together with it (a chord) — they are not mistaken for errors
   hears(midi, others) {
+    if(this.hearFrame!==this.frame){this.hearFrame=this.frame;this.hearMemo=new Map();}
+    const key=midi+'|'+(others||[]).join(',');
+    if(!this.hearMemo) this.hearMemo=new Map();
+    if(!this.hearMemo.has(key)) this.hearMemo.set(key,this.hearsUncached(midi,others));
+    return this.hearMemo.get(key);
+  }
+  hearsUncached(midi, others) {
     const has = (m) => !!others && others.includes(m);
     const fr = this.frame;
     if (!fr || fr.rms < MIN_RMS) return false;
@@ -485,7 +519,7 @@ export class Mic {
       if (np < P.parts) return false;
       // the note asked for must be the main new pitch, not a side effect of another note
       let best = 0, bestM = midi;
-      for (let m = 40; m <= 88; m++) { const v = this.salience(m, M).all; if (v > best) { best = v; bestM = m; } }
+      for (let m = 38; m <= 88; m++) { const v = this.salience(m, M).all; if (v > best) { best = v; bestM = m; } }
       const pc = (a, b) => ((((a - b) % 12) + 12) % 12) === 0;
       if (!pc(bestM, midi) && !(others && others.some((o) => pc(bestM, o))) && s.all < 0.75 * best) return false;
       // in a chord, one string's overtones land on other chord notes' partials; each note must be heard
@@ -526,7 +560,7 @@ export class Mic {
     if (!chordy && s.odd < 0.35 * s.even && !has(midi + 12)) return false; // probably the octave above
     const f0 = midiToFreq(midi, this.a4);
     const sub = this.peak(f0 * 0.5, M) + this.peak(f0 * 1.5, M) + this.peak(f0 * 2.5, M);
-    if (!chordy && sub > 0.6 * s.odd && midi - 12 >= 40) return false; // probably the octave below (single notes; chords are checked above)
+    if (!chordy && sub > 0.6 * s.odd && midi - 12 >= 38) return false; // probably the octave below (single notes; chords are checked above)
     return true;
   }
 
