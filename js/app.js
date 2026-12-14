@@ -106,7 +106,7 @@ function setSw(el, on) { el.classList.toggle('on', !!on); }
 let view = 'songs', songRequest = 0;
 function show(v) {
   if (v !== view) ++songRequest;
-  if (view === 'song' && v !== 'song') { stopAll(); }
+  if (view === 'song' && v !== 'song') { stopAll(); if (G.on) closeGame(); }
   if (view === 'tuner' && v !== 'tuner') tunerStop();
   if (view === 'metro' && v !== 'metro') metroStop();
   view = v;
@@ -303,7 +303,7 @@ const P = { segs: [{ time0: 0, beat0: 0 }], idx: 0, clickNext: 0, timer: 0, srcs
 async function openSong(entry) {
   if (!entry) return;
   const request = ++songRequest;
-  stopAll();
+  stopAll(); if (G.on) closeGame();
   let xml;
   try { xml = await entry.load(); } catch (e) { if (request === songRequest) showMsg('เปิดเพลงไม่ได้', 'โหลดไฟล์เพลงไม่สำเร็จ ลองต่ออินเทอร์เน็ตแล้วเปิดใหม่'); return; }
   if (request !== songRequest) return;
@@ -793,13 +793,22 @@ async function startGame() {
   clearInterval(G.timer); G.timer = setInterval(gameTick, 25);
   keepAwake(true); hud();
 }
+function stopClicks(owner) {
+  for (const node of owner.clicks || []) { try { node.stop(); } catch (e) {} }
+  owner.clicks = new Set();
+}
+function scheduledClick(owner, ...args) {
+  if (!owner.clicks) owner.clicks = new Set();
+  const list = owner.clicks, node = click(...args); list.add(node);
+  node.onended = () => list.delete(node);
+}
 function gameTick() {
   if (!G.run || G.paused || !G.click) return;
   const now = getCtx().currentTime, step = 4 / S.song.beatType;
   for (let k = 0; k < 32; k++) {
     const tm = G.t0 + G.clickNext / G.B;
     if (tm > now + 0.2 || G.clickNext / G.B > G.endT) break;
-    if (tm >= now - 0.01) { const abs = G.la + G.clickNext; click(tm, G.clickNext < 0 ? false : S.barSet.has(abs.toFixed(3)), 0.45); }
+    if (tm >= now - 0.01) { const abs = G.la + G.clickNext; scheduledClick(G, tm, G.clickNext < 0 ? false : S.barSet.has(abs.toFixed(3)), 0.45); }
     G.clickNext += step;
   }
 }
@@ -897,7 +906,7 @@ function gameLoop() {
   if (G.run && gt < 0) { g.fillStyle = '#efc77e'; g.font = '700 96px -apple-system,system-ui,sans-serif'; g.fillText(String(Math.ceil(-gt)), Wd / 2, H * 0.42); g.font = '600 16px -apple-system,system-ui,sans-serif'; g.fillStyle = '#bfa996'; g.fillText('เตรียมดีด!', Wd / 2, H * 0.42 + 70); }
 }
 function finishGame() {
-  G.run = false; clearInterval(G.timer); if (G.unsub) G.unsub(); G.unsub = null; mic.stop(); keepAwake(false);
+  G.run = false; clearInterval(G.timer); stopClicks(G); if (G.unsub) G.unsub(); G.unsub = null; mic.stop(); keepAwake(false);
   const r = G.res, total = G.notes.length || 1, hits = r.p + r.g + r.o;
   const acc = Math.round((hits / total) * 100);
   const stars = acc >= 95 ? 3 : acc >= 80 ? 2 : acc >= 60 ? 1 : 0;
@@ -916,16 +925,16 @@ function finishGame() {
 }
 function closeGame() {
   cancelMicStart('game');
-  G.on = false; G.run = false; clearInterval(G.timer); cancelAnimationFrame(G.raf);
+  G.on = false; G.run = false; clearInterval(G.timer); stopClicks(G); cancelAnimationFrame(G.raf);
   if (G.unsub) G.unsub(); G.unsub = null; mic.stop(); keepAwake(false);
   $('#game').classList.remove('on'); hidePanel();
 }
 $('#g-pause').addEventListener('click', () => {
   if (!G.run) return;
-  G.paused = true; G.pauseAt = getCtx().currentTime;
+  G.paused = true; G.pauseAt = getCtx().currentTime; stopClicks(G);
   gamePanel(`<h2>หยุดชั่วคราว</h2><div class="row" style="margin-top:14px"><button class="btn" id="gq" style="flex:1">ออก</button><button class="btn" id="gre" style="flex:1">เริ่มใหม่</button><button class="btn pri" id="gco" style="flex:1">เล่นต่อ</button></div>`);
   $('#gq').onclick = closeGame;
-  $('#gre').onclick = () => { G.run = false; clearInterval(G.timer); gameIntro(); };
+  $('#gre').onclick = () => { G.run = false; clearInterval(G.timer); stopClicks(G); if (G.unsub) G.unsub(); G.unsub = null; mic.stop(); keepAwake(false); gameIntro(); };
   $('#gco').onclick = () => { const now = getCtx().currentTime; G.t0 += now - G.pauseAt + 1.5; G.paused = false; hidePanel(); };
 });
 
@@ -1016,20 +1025,21 @@ $('#m-tap').addEventListener('click', () => {
 $('#m-go').addEventListener('click', () => (M.on ? metroStop() : metroStart()));
 function metroStart() {
   const c = unlockAudio(); pause(); waitStop();
-  M.on = true; M.next = c.currentTime + 0.06; M.beat = 0;
+  M.on = true; M.next = c.currentTime + 0.06; M.beat = 0; const session = M.session = (M.session || 0) + 1;
   clearInterval(M.timer);
   M.timer = setInterval(() => {
     const now = getCtx().currentTime;
+    if (M.next < now - 0.05) { const skipped = Math.ceil((now - M.next) / (60 / M.bpm)); M.next += skipped * 60 / M.bpm; M.beat = (M.beat + skipped) % M.sig; }
     while (M.next < now + 0.15) {
       const b = M.beat, acc = b === 0;
-      click(M.next, acc, acc ? 0.8 : 0.6);
-      setTimeout(() => { if (!M.on) return; $$('#m-dots i').forEach((d, i) => d.classList.toggle('on', i === b)); }, Math.max(0, (M.next - now) * 1000));
+      scheduledClick(M, M.next, acc, acc ? 0.8 : 0.6);
+      setTimeout(() => { if (!M.on || M.session !== session) return; $$('#m-dots i').forEach((d, i) => d.classList.toggle('on', i === b)); }, Math.max(0, (M.next - now) * 1000));
       M.next += 60 / M.bpm; M.beat = (M.beat + 1) % M.sig;
     }
   }, 25);
   metroUI(); keepAwake(true);
 }
-function metroStop() { if (!M.on) return; M.on = false; clearInterval(M.timer); $$('#m-dots i').forEach((d) => d.classList.remove('on')); metroUI(); keepAwake(false); }
+function metroStop() { if (!M.on) return; M.on = false; clearInterval(M.timer); stopClicks(M); $$('#m-dots i').forEach((d) => d.classList.remove('on')); metroUI(); keepAwake(false); }
 metroUI();
 
 // ================= main loop & start =================
