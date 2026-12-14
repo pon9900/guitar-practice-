@@ -2,6 +2,7 @@
 import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js';
 import { getCtx, unlockAudio, pluck, click, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js';
 import * as PR from './progress.js';
+import { chordModel } from './chord-coach.js';
 import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js';
 
 const $ = (s) => document.querySelector(s);
@@ -327,7 +328,11 @@ async function openSong(entry) {
   $('#s-tune').style.display = song.tuningName === 'D' ? 'block' : 'none';
   if (!song.desc && entry.desc) song.desc = entry.desc;
   $('#s-desc').textContent = (entry.year ? entry.year + ' • ' : '') + (song.desc || '');
-  $('#fbcard').classList.toggle('on', !!song.kind);
+  const chordMode = !!song.chords?.length;
+  $('#v-song').classList.toggle('chord-mode', chordMode);
+  $('#chord-coach').hidden = !chordMode;
+  $('#fbcard').classList.toggle('on', !!song.kind && !chordMode);
+  COACH.key = ''; COACH.song = null; COACH.models.clear();
   PR.setLast(entry.key, song.title);
   $('#spd').value = Math.round(S.speed * 100);
   setMode('listen');
@@ -547,7 +552,8 @@ function drawTab() {
   g.font = '600 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'left';
   for (let s = 1; s <= 6; s++) { g.fillStyle = '#120c0acc'; g.fillRect(0, top + (s - 1) * gap - 8, 18, 16); g.fillStyle = STR_COL[s - 1]; g.fillText(strName(s, song.tuning), 5, top + (s - 1) * gap + 1); }
   if (countIn > 0) { g.fillStyle = 'rgba(18,12,10,.6)'; g.fillRect(0, 0, Wd, H); g.fillStyle = '#efc77e'; g.font = '700 72px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(String(countIn), Wd / 2, H / 2); }
-  if (song.kind) drawFretboard(beat, tset);
+  if (song.chords?.length) drawChordCoach(target ? target.t : beat);
+  else if (song.kind) drawFretboard(beat, tset);
   drawBursts(g, now, px, top, gap, beat, ppb);
   const mi = measureAt(Math.min(beat, song.total - 1e-3)), pos = `ห้อง ${mi + 1} / ${song.measures.length}`;
   if (pos !== S.posTxt) { S.posTxt = pos; $('#s-pos').textContent = pos; }
@@ -555,6 +561,50 @@ function drawTab() {
 
 // ---- fretboard diagram for exercises (scale pattern / chord shape) ----
 function chordAt(beat) { const cs = S.song.chords || []; let c = null, nx = null; for (let i = 0; i < cs.length; i++) { if (cs[i].t <= beat + 1e-3) { c = cs[i]; nx = cs[i + 1] || null; } } return [c, nx || cs[0] || null]; }
+// Beginner-facing chord view; generated from the actual score, not an image.
+const COACH={key:'',song:null,models:new Map()};
+function drawChordCoach(beat) {
+  const song=S.song, cs=song.chords;
+  let i=0;while(i+1<cs.length&&cs[i+1].t<=beat+0.001)i++;
+  if(COACH.song!==song){COACH.song=song;COACH.models.clear();COACH.key='';}
+  if(COACH.key===String(i))return;
+  COACH.key=String(i);
+  let model=COACH.models.get(i);if(!model){model=chordModel(song,cs[i].t);COACH.models.set(i,model);}
+  if(!model)return;
+  const {cur,next,prev,lanes,fingers,start,continuous,first,last,barre,midis}=model;
+  $('#cc-name').textContent=cur.name;
+  $('#cc-step').textContent='ช่วง '+(i+1)+' / '+cs.length;
+  $('#cc-next').textContent=next?'ถัดไป '+next.name:'คอร์ดสุดท้าย';
+  $('#cc-seq').innerHTML=[prev&&[prev.name,false],[cur.name,true],next&&[next.name,false]].filter(Boolean).map(([n,active])=>'<span class="cc-chip'+(active?' active':'')+'">'+esc(n)+'</span>').join('<span class="cc-arrow" aria-hidden="true">›</span>');
+  const pitchNames=[...new Set(midis.map(m=>noteName(m).replace(/-?\d+$/,'')))];
+  $('#cc-notes').textContent=pitchNames.join(' · ');
+  const hand=['','นิ้วชี้','นิ้วกลาง','นิ้วนาง','นิ้วก้อย'];
+  const fingerText=fingers?[...new Set(fingers.filter(Boolean))].map(f=>{
+    const points=lanes.filter((l,k)=>fingers[k]===f).map(l=>'สาย '+l.string+' เฟรต '+l.frets[0]);
+    return '<div><span class="cc-finger f'+f+'">'+f+'</span><span>'+hand[f]+'<small>'+points.join(' / ')+'</small></span></div>';
+  }).join(''):'<div class="hint">ตำแหน่งจริงจากแท็บ • ตัวเลขในจุดคือเฟรต</div>';
+  $('#cc-fingers').innerHTML=fingerText;
+  $('#cc-instruction').textContent=continuous?'ดีดจากสาย '+start+' ไปถึงสาย 1':'ดีดเฉพาะสายที่มีจุดหรือเครื่องหมาย ○';
+  $('#cc-extra').textContent=barre?'นิ้วชี้กดคร่อมสาย 1 และ 2 ที่เฟรต 1':fingers?'เลขในจุด = นิ้วมือซ้าย':'เลขในจุด = เฟรต (ยังไม่มีคำแนะนำเลขนิ้ว)';
+  const n=last-first+1, left=35,right=219,top=40,spacing=(right-left)/5,fh= Math.min(37,145/n),bottom=top+fh*n;
+  const col=['','#77c8ef','#84d8a7','#f4d28a','#c8a8f0'];
+  let svg='<svg viewBox="0 0 250 '+(bottom+34)+'" role="img" aria-label="'+esc('ผังคอร์ด '+cur.name)+'">';
+  for(let k=0;k<=n;k++){const y=top+k*fh;svg+='<line x1="'+left+'" x2="'+right+'" y1="'+y+'" y2="'+y+'" stroke="'+(k===0&&first===1?'#f4d7a2':'#6d6159')+'" stroke-width="'+(k===0&&first===1?5:1.4)+'"/>';if(k<n)svg+='<text x="18" y="'+(y+fh/2+4)+'" text-anchor="middle" class="cc-svg-label">'+(first+k)+'</text>';}
+  for(let k=0;k<6;k++){
+    const l=lanes[k],x=left+k*spacing;
+    svg+='<line x1="'+x+'" x2="'+x+'" y1="'+top+'" y2="'+bottom+'" stroke="#b6a393" stroke-width="'+(2.4-k*.22)+'"/>';
+    const mark=!l.frets.length?'×':l.frets.includes(0)?'○':'';
+    svg+='<text x="'+x+'" y="27" text-anchor="middle" class="cc-svg-mark" fill="'+(!l.frets.length?'#a49a92':'#a5e4b8')+'">'+mark+'</text>';
+    svg+='<text x="'+x+'" y="'+(bottom+18)+'" text-anchor="middle" class="cc-svg-label">'+l.string+' · '+esc(strName(l.string,song.tuning))+'</text>';
+    for(const f of l.frets.filter(v=>v>0)){
+      const y=top+(f-first+.5)*fh, finger=fingers?fingers[k]:0, r=Math.min(12,fh*.43);
+      svg+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(col[finger]||'#e9be78')+'"/><text x="'+x+'" y="'+(y+4)+'" text-anchor="middle" class="cc-svg-dot">'+(finger||f)+'</text>';
+    }
+  }
+  svg+='</svg>';
+  $('#cc-diagram').innerHTML=svg;
+}
+
 const FB = { key: '' };
 function drawFretboard(beat, tset) {
   const song = S.song, cv = $('#fb');
