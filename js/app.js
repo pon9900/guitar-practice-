@@ -49,12 +49,40 @@ function micError(err) {
   if (name === 'NotAllowedError') showMsg('ใช้ไมค์ไม่ได้', 'แอปไม่ได้รับอนุญาตให้ใช้ไมค์ ไปที่ ตั้งค่า → Safari → ไมโครโฟน แล้วเลือก "ถาม" หรือ "อนุญาต" จากนั้นเปิดแอปใหม่');
   else showMsg('ใช้ไมค์ไม่ได้', (err && err.message) || 'เปิดไมค์ไม่สำเร็จ');
 }
-let wake = null;
+let wake = null, wakeWanted = false, wakePending = false;
 async function keepAwake(on) {
+  wakeWanted = on;
+  if (!on) {
+    const old = wake; wake = null;
+    if (old) try { await old.release(); } catch (e) {}
+    return;
+  }
+  if (wake || wakePending || document.hidden || !navigator.wakeLock) return;
+  wakePending = true;
   try {
-    if (on && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
-    if (!on && wake) { await wake.release(); wake = null; }
-  } catch (e) { wake = null; }
+    const lock = await navigator.wakeLock.request('screen');
+    if (!wakeWanted || document.hidden) { await lock.release(); return; }
+    wake = lock;
+    lock.addEventListener('release', () => { if (wake === lock) wake = null; });
+  } catch (e) {} finally { wakePending = false; }
+}
+let micIntent = 0, micOwner = null;
+function cancelMicStart(owner) {
+  if (micOwner !== owner) return;
+  ++micIntent; micOwner = null; mic.stop();
+}
+async function beginMic(owner, valid) {
+  if (micOwner) return false;
+  const intent = ++micIntent; micOwner = owner;
+  try {
+    const ok = await mic.start();
+    if (intent !== micIntent) return false;
+    if (!ok || !valid() || document.hidden) { mic.stop(); return false; }
+    return true;
+  } catch (e) {
+    if (intent === micIntent && valid() && !document.hidden) micError(e);
+    return false;
+  } finally { if (intent === micIntent) micOwner = null; }
 }
 function fitCanvas(cv, maxDpr = 3) {
   const r = cv.getBoundingClientRect(), dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
@@ -75,8 +103,9 @@ function safeInset(side) {
 function setSw(el, on) { el.classList.toggle('on', !!on); }
 
 // ---------- navigation ----------
-let view = 'songs';
+let view = 'songs', songRequest = 0;
 function show(v) {
+  if (v !== view) ++songRequest;
   if (view === 'song' && v !== 'song') { stopAll(); }
   if (view === 'tuner' && v !== 'tuner') tunerStop();
   if (view === 'metro' && v !== 'metro') metroStop();
@@ -273,9 +302,11 @@ const P = { segs: [{ time0: 0, beat0: 0 }], idx: 0, clickNext: 0, timer: 0, srcs
 
 async function openSong(entry) {
   if (!entry) return;
+  const request = ++songRequest;
   stopAll();
   let xml;
-  try { xml = await entry.load(); } catch (e) { return showMsg('เปิดเพลงไม่ได้', 'โหลดไฟล์เพลงไม่สำเร็จ ลองต่ออินเทอร์เน็ตแล้วเปิดใหม่'); }
+  try { xml = await entry.load(); } catch (e) { if (request === songRequest) showMsg('เปิดเพลงไม่ได้', 'โหลดไฟล์เพลงไม่สำเร็จ ลองต่ออินเทอร์เน็ตแล้วเปิดใหม่'); return; }
+  if (request !== songRequest) return;
   const cfg = LS.get('song:' + entry.key, {});
   let song;
   try { song = entry.json ? songFromJson(xml, { octave: cfg.octave === 'auto' || cfg.octave == null ? 0 : cfg.octave }) : parseScore(xml, { part: entry.part, octave: cfg.octave ?? 'auto' }); } catch (e) { return showMsg('เปิดเพลงไม่ได้', e.message); }
@@ -335,7 +366,8 @@ function play(withCount = S.count) {
   S.beat = start;
   const now = c.currentTime, step = 4 / song.beatType;
   let lead = 0.08;
-  if (withCount) { for (let k = 0; k < song.beats; k++) click(now + lead + (k * step) / bps(), k === 0); lead += (song.beats * step) / bps(); }
+  P.clicks = [];
+  if (withCount) { for (let k = 0; k < song.beats; k++) P.clicks.push(click(now + lead + (k * step) / bps(), k === 0)); lead += (song.beats * step) / bps(); }
   P.segs = [{ time0: now + lead, beat0: start }];
   P.idx = firstIdx(start); P.clickNext = Math.ceil(start / step - 1e-6) * step; P.end = null; P.srcs = [];
   S.playing = true;
@@ -353,7 +385,7 @@ function tick() {
       if (cb >= lb - 1e-6) break;
       const tm = seg.time0 + (cb - seg.beat0) / B;
       if (tm > hz) break;
-      if (tm >= now - 0.01) click(tm, S.barSet.has(cb.toFixed(3)), 0.6);
+      if (tm >= now - 0.01) P.clicks.push(click(tm, S.barSet.has(cb.toFixed(3)), 0.6));
       P.clickNext += step;
     }
   }
@@ -375,15 +407,18 @@ function tick() {
     P.idx++;
   }
   P.srcs = P.srcs.filter((x) => x.t > now - 5);
+  P.clicks = P.clicks.filter(s => !s.gpEnded);
+  for (const s of P.clicks) s.onended = () => { s.gpEnded = true; };
   if (P.end != null && now > P.end + 0.25) { pause(); S.beat = lb; }
 }
 function pause() {
   if (!S.playing) return;
   const now = getCtx().currentTime, heard = heardNow();
-  clearInterval(P.timer); S.playing = false;
+  clearInterval(P.timer); clearTimeout(P.warm); clearTimeout(P.watch); S.playing = false;
   S.beat = clamp(Math.max(beatAt(heard), P.segs[0].beat0), 0, S.song.total);
-  for (const x of P.srcs) if (x.t > now) { try { x.s.stop(); } catch (e) {} }
-  P.srcs = [];
+  for (const x of P.srcs) { try { x.s.stop(); } catch (e) {} }
+  for (const s of P.clicks || []) { try { s.stop(); } catch (e) {} }
+  P.srcs = []; P.clicks = [];
   setPlayIcon(); keepAwake(false);
 }
 function restartIfPlaying() { if (S.playing) { pause(); play(false); } }
@@ -391,7 +426,7 @@ function stopAll() { pause(); waitStop(); }
 
 $('#play').addEventListener('click', () => {
   if (!S.song) return;
-  if (S.mode === 'wait') { if (W.on) waitStop(); else waitStart(); return; }
+  if (S.mode === 'wait') { if (W.on || micOwner === 'wait') waitStop(); else waitStart(); return; }
   if (S.playing) pause(); else play();
 });
 $('#rew').addEventListener('click', () => { const was = S.playing; pause(); S.beat = loopRange()[0]; if (W.on) waitJump(); if (was) play(false); });
@@ -479,12 +514,12 @@ function drawTab() {
   if (S.loop) { const [a, b] = loopRange(); g.fillStyle = 'rgba(239,199,126,.07)'; g.fillRect(px + (a - beat) * ppb, top - 12, (b - a) * ppb, bot - top + 24); }
   for (let s = 1; s <= 6; s++) { const y = top + (s - 1) * gap; g.strokeStyle = STR_COL[s - 1] + '66'; g.lineWidth = 0.8 + s * 0.3; g.beginPath(); g.moveTo(0, y); g.lineTo(Wd, y); g.stroke(); }
   g.font = '600 12px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  song.measures.forEach((m, k) => {
-    if (m.t < b0 - 1 || m.t > b1) return;
+  for (let k = Math.max(0, measureAt(b0 - 1)); k < song.measures.length; k++) {
+    const m = song.measures[k]; if (m.t > b1) break; if (m.t < b0 - 1) continue;
     const x = px + (m.t - beat) * ppb;
     g.strokeStyle = '#5a463c'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke();
     g.fillStyle = '#8a7464'; g.fillText(String(k + 1), x + 10, top - 18);
-  });
+  }
   g.fillStyle = '#efc77e'; g.fillRect(px - 1.5, top - 14, 3, bot - top + 28);
   const notes = song.notes;
   let i = firstIdx(b0 - 8);
@@ -583,8 +618,9 @@ function drawBursts(g, now, px, top, gap) {
 const W = { on: false, groups: [], gi: 0, heard: new Set(), act: 0, unsub: null, anim: null, done: 0, skips: 0, start: 0 };
 function waitGroups() { const [a, b] = loopRange(); return onsetGroups(S.song.notes.filter((n) => n.t >= a - 1e-6 && n.t < b - 1e-6)); }
 async function waitStart() {
+  if (W.on || micOwner) return;
   unlockAudio(); metroStop();
-  try { await mic.start(); } catch (e) { return micError(e); }
+  if (!await beginMic('wait', () => view === 'song' && S.mode === 'wait' && !G.on)) return;
   W.on = true; W.groups = waitGroups(); W.unsub = mic.listen(waitFrame); W.done = 0; W.skips = 0; W.start = W.groups.findIndex((g) => g.t >= S.beat - 1e-3);
   waitJump(); setPlayIcon(); keepAwake(true);
 }
@@ -613,7 +649,9 @@ const REC = { timer: 0 };
 $('#w-rec').addEventListener('click', async () => {
   if (mic.rec) { recFinish(); return; }
   if (!W.on) { toast('แตะ ▶ ให้แอปเริ่มฟังไมค์ก่อน แล้วค่อยกดอัด'); return; }
-  try { await mic.recStart(40, () => recFinish()); } catch (e) { toast('อัดเสียงไม่ได้ในเครื่องนี้'); return; }
+  if (mic.recPending) return;
+  try { await mic.recStart(40, () => recFinish()); } catch (e) { if (W.on) toast('อัดเสียงไม่ได้ในเครื่องนี้'); return; }
+  if (!W.on || !mic.rec) return;
   mic.recNote({ ev: 'start', song: S.entry && S.entry.key, gi: W.gi, sens: mic.sens });
   const g = W.groups[W.gi]; if (g) mic.recNote({ ev: 'target', midis: g.notes.map((n) => n.midi) });
   const b = $('#w-rec'); b.classList.add('rec-on');
@@ -689,6 +727,7 @@ function waitFinish() {
   fanfare(); if (r.stars >= 2) confetti();
 }
 function waitStop() {
+  cancelMicStart('wait');
   if (!W.on) return;
   W.on = false; W.anim = null; if (W.unsub) W.unsub(); W.unsub = null;
   if (mic.rec) recFinish();
@@ -739,8 +778,9 @@ function gameIntro() {
 function gamePanel(html) { $('#g-card').innerHTML = html; $('#g-panel').classList.add('on'); }
 function hidePanel() { $('#g-panel').classList.remove('on'); }
 async function startGame() {
-  const c = unlockAudio();
-  try { await mic.start(); } catch (e) { return micError(e); }
+  if (!G.on || G.run || micOwner) return;
+  unlockAudio();
+  if (!await beginMic('game', () => G.on && view === 'song')) return;
   hidePanel();
   const [la, lb] = loopRange();
   G.B = (S.song.bpm * G.speed) / 60; G.la = la;
@@ -875,6 +915,7 @@ function finishGame() {
   fanfare(); if (stars >= 2) confetti(160);
 }
 function closeGame() {
+  cancelMicStart('game');
   G.on = false; G.run = false; clearInterval(G.timer); cancelAnimationFrame(G.raf);
   if (G.unsub) G.unsub(); G.unsub = null; mic.stop(); keepAwake(false);
   $('#game').classList.remove('on'); hidePanel();
@@ -910,15 +951,17 @@ function tunerMarks(hit) {
   $$('#t-strings button').forEach((b) => { const s = Number(b.dataset.s); b.classList.toggle('on', T.lock === s); b.classList.toggle('hit', hit === s); });
 }
 $('#t-go').addEventListener('click', async () => {
-  if (T.on) return tunerStop();
+  if (T.on || micOwner === 'tuner') return tunerStop();
+  if (micOwner) return;
   unlockAudio(); metroStop();
   mic.precise = true;
-  try { await mic.start(); } catch (e) { mic.precise = false; return micError(e); }
+  if (!await beginMic('tuner', () => view === 'tuner')) { if (!T.on && micOwner !== 'tuner') mic.precise = false; return; }
   T.on = true; T.hist = []; T.sm = null; T.unsub = mic.listen(tunerFrame);
   $('#t-go').textContent = 'หยุด'; $('#t-state').textContent = 'ดีดสายได้เลย'; keepAwake(true);
 });
 function tunerStop() {
-  if (!T.on) return;
+  cancelMicStart('tuner');
+  if (!T.on) { mic.precise = false; return; }
   T.on = false; if (T.unsub) T.unsub(); T.unsub = null; mic.stop(); mic.precise = false; keepAwake(false);
   $('#t-go').textContent = 'เริ่มจูน'; $('#t-state').innerHTML = '&nbsp;'; $('#t-note').textContent = '–'; $('#t-hz').innerHTML = '&nbsp;';
   $('#needle').style.transform = 'rotate(0deg)'; tunerMarks();
@@ -990,9 +1033,23 @@ function metroStop() { if (!M.on) return; M.on = false; clearInterval(M.timer); 
 metroUI();
 
 // ================= main loop & start =================
-function frame() { if (view === 'song' && S.song) drawTab(); requestAnimationFrame(frame); }
+let lastIdleDraw = -Infinity;
+function frame(t) {
+  if (!document.hidden && view === 'song' && S.song && !G.on) {
+    // Keep full frame rate during practice or dragging; idle TAB needs only occasional refresh.
+    if (S.playing || W.on || dragX != null || t - lastIdleDraw >= 100) { drawTab(); lastIdleDraw = t; }
+  }
+  requestAnimationFrame(frame);
+}
 requestAnimationFrame(frame);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); metroStop(); } });
+function suspendPractice() {
+  ++songRequest;
+  stopAll(); tunerStop(); metroStop();
+  if (G.on) closeGame();
+  keepAwake(false);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) suspendPractice(); else lastIdleDraw = -Infinity; });
+window.addEventListener('pagehide', suspendPractice);
 loadLibrary();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
