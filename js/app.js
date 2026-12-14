@@ -140,7 +140,7 @@ function starsHtml(key) {
 }
 function songCard(e, del, i = 0) {
   const ini = e.user ? (e.title || '?').trim().charAt(0).toUpperCase() : (KIC[e.kind] || '♪');
-  const tags = [e.level ? `<span class="tag">${esc(LEVELS[e.level] || e.level)}</span>` : '', e.kind === 'm' ? '<span class="tag">ทำนอง</span>' : '', e.kind === 's' ? '<span class="tag sad">ซึ้ง</span>' : '', e.kind === 'h' && e.year ? `<span class="tag hist">${esc(e.year)}</span>` : '', e.tuning === 'D' ? '<span class="tag">สาย 6 = D</span>' : ''].join('');
+  const tags = [e.level ? `<span class="tag">${esc(LEVELS[e.level] || e.level)}</span>` : '', e.kind === 'm' ? '<span class="tag">ทำนอง</span>' : '', e.category === 'thai' ? '<span class="tag thai">เพลงไทย</span>' : '', e.kind === 's' ? '<span class="tag sad">ซึ้ง</span>' : '', e.kind === 'h' && e.year ? `<span class="tag hist">${esc(e.year)}</span>` : '', e.tuning === 'D' ? '<span class="tag">สาย 6 = D</span>' : ''].join('');
   const cls = isEx(e) ? 'excard' : 'song';
   return `<button class="${cls}" style="--i:${i}" data-k="${esc(e.key)}"><span class="ic k-${esc(e.kind && (e.kind in EXK || e.kind === 's' || e.kind === 'h') ? e.kind : 'x')}">${esc(ini)}</span><span><span class="t">${esc(e.title)}</span><br><span class="m">${esc(e.composer || '')}${tags}</span></span>${del ? `<span class="x" data-del="${esc(e.id)}" role="button" aria-label="ลบ">×</span>` : starsHtml(e.key)}</button>`;
 }
@@ -153,14 +153,14 @@ async function renderLibrary() {
   mine.sort((a, b) => b.added - a.added);
   entries = {};
   userEntries = mine.map((r) => ({ key: 'u:' + r.id, id: r.id, title: r.title, composer: r.composer || r.file || '', part: r.part, load: async () => r.xml, user: true }));
-  const all = builtin.map((s) => ({ key: 'b:' + s.file, title: s.title, composer: s.composer, level: s.level, kind: s.kind, tuning: s.tuning, year: s.year, y: s.y, era: s.era, desc: s.desc, json: /\.json$/.test(s.file), load: async () => { const r = await fetch('songs/' + s.file); if (!r.ok) throw new Error('load'); return /\.json$/.test(s.file) ? r.json() : r.text(); } }));
+  const all = builtin.map((s) => ({ key: 'b:' + s.file, title: s.title, composer: s.composer, level: s.level, kind: s.kind, category: s.category, tuning: s.tuning, year: s.year, y: s.y, era: s.era, desc: s.desc, json: /\.json$/.test(s.file), load: async () => { const r = await fetch('songs/' + s.file); if (!r.ok) throw new Error('load'); return /\.json$/.test(s.file) ? r.json() : r.text(); } }));
   [...userEntries, ...all].forEach((e) => { entries[e.key] = e; });
   $('#mine').innerHTML = userEntries.length ? `<p class="hint" style="margin:10px 2px 8px">เพลงที่นำเข้า</p>` + userEntries.map((e, i) => songCard(e, true, i)).join('') : '';
   const be = all.filter((e) => !isEx(e));
   const counts = [0, 0, 0, 0, 0, 0]; be.forEach((e) => { if (e.kind !== 'h') counts[e.level] = (counts[e.level] || 0) + 1; });
   const nSad = be.filter((e) => e.kind === 's').length, nHist = be.filter((e) => e.kind === 'h').length;
-  const SPECIAL = { s: ['เพลงซึ้ง', nSad], h: ['ย้อนรอยประวัติศาสตร์', nHist] };
-  $('#lv').innerHTML = [0, 's', 'h', 1, 2, 3, 4, 5].map((l) => `<button data-lv="${l}" class="${String(LIB.level) === String(l) ? 'on' : ''}">${SPECIAL[l] ? SPECIAL[l][0] : l ? esc(LEVELS[l]) : 'ทั้งหมด'} <span>${SPECIAL[l] ? SPECIAL[l][1] : l ? counts[l] : be.length - nHist}</span></button>`).join('');
+  const SPECIAL = { th: ['เพลงไทย', be.filter(e => e.category === 'thai').length], s: ['เพลงซึ้ง', nSad], h: ['ย้อนรอยประวัติศาสตร์', nHist] };
+  $('#lv').innerHTML = [0, 'th', 's', 'h', 1, 2, 3, 4, 5].map((l) => `<button data-lv="${l}" class="${String(LIB.level) === String(l) ? 'on' : ''}">${SPECIAL[l] ? SPECIAL[l][0] : l ? esc(LEVELS[l]) : 'ทั้งหมด'} <span>${SPECIAL[l] ? SPECIAL[l][1] : l ? counts[l] : be.length - nHist}</span></button>`).join('');
   const ex = all.filter(isEx);
   const cc = {}; ex.forEach((e) => { cc[e.kind] = (cc[e.kind] || 0) + 1; });
   $('#cat').innerHTML = [['', 'ทั้งหมด', ex.length], ...Object.keys(EXK).map((k) => [k, EXK[k], cc[k] || 0])].map(([k, l, n]) => `<button data-cat="${k}" class="${LIBX.cat === k ? 'on' : ''}">${esc(l)} <span>${n}</span></button>`).join('');
@@ -179,7 +179,7 @@ function renderEx() {
 function renderBuiltin() {
   const be = Object.values(entries).filter((e) => !e.user && !isEx(e));
   const q = LIB.q.trim().toLowerCase();
-  let list = be.filter((e) => (LIB.level === 'h' ? e.kind === 'h' : e.kind !== 'h' && (!LIB.level || (LIB.level === 's' ? e.kind === 's' : e.level === LIB.level))) && (!q || (e.title + ' ' + e.composer).toLowerCase().includes(q)));
+  let list = be.filter((e) => (LIB.level === 'th' ? e.category === 'thai' : LIB.level === 'h' ? e.kind === 'h' : e.kind !== 'h' && (!LIB.level || (LIB.level === 's' ? e.kind === 's' : e.level === LIB.level))) && (!q || (e.title + ' ' + e.composer).toLowerCase().includes(q)));
   let html = '', cur = -1, i = 0;
   if (LIB.level === 'h') {
     list = list.slice().sort((a, b) => a.y - b.y);
@@ -256,7 +256,7 @@ setInterval(() => {
   if (document.hidden) return;
   if (S.playing || W.on || (G.run && !G.paused) || M.on || T.on) PR.tickPractice();
 }, 1000);
-$('#lv').addEventListener('click', (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; LIB.level = b.dataset.lv === 's' || b.dataset.lv === 'h' ? b.dataset.lv : Number(b.dataset.lv); $$('#lv button').forEach((x) => x.classList.toggle('on', x === b)); renderBuiltin(); });
+$('#lv').addEventListener('click', (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; LIB.level = ['th','s','h'].includes(b.dataset.lv) ? b.dataset.lv : Number(b.dataset.lv); $$('#lv button').forEach((x) => x.classList.toggle('on', x === b)); renderBuiltin(); });
 $('#q').addEventListener('input', (e) => { LIB.q = e.target.value; renderBuiltin(); });
 document.addEventListener('click', async (ev) => {
   const del = ev.target.closest('[data-del]');
