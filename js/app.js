@@ -2,6 +2,7 @@
 import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js';
 import { getCtx, unlockAudio, pluck, click, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js';
 import * as PR from './progress.js';
+import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -319,10 +320,8 @@ async function openSong(entry) {
   S.barSet = new Set(song.measures.map((m) => m.t.toFixed(3)));
   { const lastOn = {}; for (let i = song.notes.length - 1; i >= 0; i--) { const n = song.notes[i], nx = lastOn[n.string]; n.ring = nx != null && nx > n.t + 1e-6 ? Math.min(n.dur, nx - n.t) : n.dur; if (!(nx != null && Math.abs(nx - n.t) < 1e-6)) lastOn[n.string] = n.t; } }
   FB.key = '';
-  const groups = onsetGroups(song.notes);
-  let minIoi = 1;
-  for (let i = 1; i < groups.length; i++) { const d = groups[i].t - groups[i - 1].t; if (d > 0.01 && d < minIoi) minIoi = d; }
-  S.ppb = clamp(30 / minIoi, 50, 160);
+  S.ppb = 80;
+  S.tabLayout = createTabLayout(song.notes, song.total, S.ppb);
   $('#s-title').textContent = song.title;
   $('#s-comp').textContent = [song.composer, `${song.notes.length} โน้ต`, entry.level ? 'ระดับ ' + LEVELS[entry.level] : ''].filter(Boolean).join(' • ');
   $('#s-tune').style.display = song.tuningName === 'D' ? 'block' : 'none';
@@ -484,7 +483,7 @@ $('#s-more').addEventListener('click', () => {
 let dragX = null;
 const tw = $('#tabwrap');
 tw.addEventListener('pointerdown', (e) => { if (!S.song) return; if (S.playing) pause(); dragX = e.clientX; tw.setPointerCapture(e.pointerId); });
-tw.addEventListener('pointermove', (e) => { if (dragX == null) return; S.beat = clamp(S.beat - (e.clientX - dragX) / S.ppb, 0, S.song.total); dragX = e.clientX; });
+tw.addEventListener('pointermove', (e) => { if (dragX == null) return; S.beat = clamp(S.tabLayout.beat(S.tabLayout.x(S.beat) - (e.clientX - dragX)), 0, S.song.total); dragX = e.clientX; });
 const endDrag = () => { if (dragX == null) return; dragX = null; if (W.on) waitJump(); };
 tw.addEventListener('pointerup', endDrag); tw.addEventListener('pointercancel', endDrag);
 
@@ -507,39 +506,42 @@ function drawTab() {
     if (now < P.segs[0].time0) { beat = P.segs[0].beat0; countIn = Math.ceil(((P.segs[0].time0 - now) * bps()) / (4 / song.beatType)); }
     else beat = beatAt(now);
     S.beat = beat;
-  } else if (W.on && W.anim != null) { S.beat += (W.anim - S.beat) * 0.25; if (Math.abs(W.anim - S.beat) < 0.002) { S.beat = W.anim; } beat = S.beat; }
+  } else if (W.on && W.anim != null && dragX == null) { const l=S.tabLayout, d=l.x(W.anim)-l.x(S.beat); S.beat=Math.abs(d)<0.5?W.anim:l.beat(l.x(S.beat)+d*0.4); beat=S.beat; }
   g.fillStyle = '#120c0a'; g.fillRect(0, 0, Wd, H);
   const top = 34, bot = H - 18, gap = (bot - top) / 5, px = Math.round(Wd * 0.28), ppb = S.ppb;
-  const b0 = beat - px / ppb, b1 = beat + (Wd - px) / ppb;
-  if (S.loop) { const [a, b] = loopRange(); g.fillStyle = 'rgba(239,199,126,.07)'; g.fillRect(px + (a - beat) * ppb, top - 12, (b - a) * ppb, bot - top + 24); }
+  const layout = S.tabLayout, origin = layout.x(beat), at = t => px + layout.x(t) - origin;
+  const b0 = layout.beat(origin - px), b1 = layout.beat(origin + Wd - px);
+  if (S.loop) { const [a, b] = loopRange(); g.fillStyle = 'rgba(239,199,126,.07)'; g.fillRect(at(a), top - 12, at(b)-at(a), bot - top + 24); }
   for (let s = 1; s <= 6; s++) { const y = top + (s - 1) * gap; g.strokeStyle = STR_COL[s - 1] + '66'; g.lineWidth = 0.8 + s * 0.3; g.beginPath(); g.moveTo(0, y); g.lineTo(Wd, y); g.stroke(); }
   g.font = '600 12px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (let k = Math.max(0, measureAt(b0 - 1)); k < song.measures.length; k++) {
     const m = song.measures[k]; if (m.t > b1) break; if (m.t < b0 - 1) continue;
-    const x = px + (m.t - beat) * ppb;
+    const x = at(m.t);
     g.strokeStyle = '#5a463c'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke();
     g.fillStyle = '#8a7464'; g.fillText(String(k + 1), x + 10, top - 18);
   }
   g.fillStyle = '#efc77e'; g.fillRect(px - 1.5, top - 14, 3, bot - top + 28);
-  const notes = song.notes;
-  let i = firstIdx(b0 - 8);
+  const notes = layout.visual;
+  let lo=0, hi=notes.length;
+  while(lo<hi){const m=(lo+hi)>>1;if(notes[m].t<b0-8)lo=m+1;else hi=m;}
+  let i=lo;
   const target = W.on ? W.groups[W.gi] : null;
   const tset = target ? new Set(target.notes.map((n) => n.id)) : null;
   for (; i < notes.length; i++) {
     const n = notes[i]; if (n.t > b1 + 0.5) break;
     if (n.t + n.dur < b0) continue;
-    const x = px + (n.t - beat) * ppb, y = top + (n.string - 1) * gap, col = STR_COL[n.string - 1];
+    const x = at(n.t), y = top + (n.string - 1) * gap, col = STR_COL[n.string - 1];
     const ring = n.ring ?? n.dur, past = n.t + ring < beat - 1e-3 && !tset;
     g.strokeStyle = col + (past ? '22' : '55'); g.lineWidth = 5; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.max(0, ring * ppb - 14), y); g.stroke();
-    const txt = String(n.fret), w = txt.length > 1 ? 30 : 24;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.max(0, at(n.t+ring)-x-14), y); g.stroke();
+    const txt=n.label,w=n.width, selected=!!tset && n.ids.some(id=>tset.has(id));
     const fl = S.playing ? flash(n, beat) : 0;
     let fill = past ? '#3a2a24' : col;
-    if (tset && tset.has(n.id)) fill = W.heard.has(n.id) ? '#ffffff' : col;
+    if (selected) fill = n.ids.every(id=>W.heard.has(id)) ? '#ffffff' : col;
     else if (W.on && n.t < (target ? target.t : 1e9) - 1e-3) fill = '#3a2a24';
     if (fl > 0) { const e = 4 + 6 * fl; g.globalAlpha = 0.35 * fl; rrect(g, x - w / 2 - e, y - 12 - e, w + e * 2, 24 + e * 2, 7 + e); g.fillStyle = col; g.fill(); g.globalAlpha = 1; fill = mix(col, fl); }
     rrect(g, x - w / 2, y - 12, w, 24, 7); g.fillStyle = fill; g.fill();
-    if (tset && tset.has(n.id)) { const pulse = 3 + 2 * Math.sin(now * 6); g.strokeStyle = '#fff'; g.lineWidth = 2; rrect(g, x - w / 2 - pulse, y - 12 - pulse, w + pulse * 2, 24 + pulse * 2, 9); g.stroke(); }
+    if (selected) { const pulse = 2 + Math.sin(now * 6); g.strokeStyle = '#fff'; g.lineWidth = 2; rrect(g, x - w / 2 - pulse, y - 12 - pulse, w + pulse * 2, 24 + pulse * 2, 9); g.stroke(); }
     g.fillStyle = past ? '#8a7464' : '#1a0f0a'; g.font = '700 15px -apple-system,system-ui,sans-serif'; g.fillText(txt, x, y + 1);
   }
   g.font = '600 11px -apple-system,system-ui,sans-serif'; g.textAlign = 'left';
@@ -629,7 +631,7 @@ function waitJump() {
   W.groups = waitGroups();
   let gi = W.groups.findIndex((g) => g.t >= S.beat - 1e-3);
   if (gi < 0) gi = 0;
-  W.gi = gi; waitTarget();
+  W.gi = gi; W.consumed = -Infinity; waitTarget();
 }
 // ---- mic sensitivity (shared by "wait" and the game) ----
 const SENS_L = ['', 'เข้มมาก', 'เข้ม', 'กลาง', 'ไว', 'ไวมาก'];
@@ -676,9 +678,9 @@ function recFinish() {
     } catch (e) { if (e && e.name !== 'AbortError') toast('แชร์ไม่สำเร็จ ลองปุ่มดาวน์โหลด'); }
   };
 }
-function waitTarget() {
+function waitTarget(continuing = false) {
   const g = W.groups[W.gi];
-  W.heard = new Set(); W.cnt = new Map(); W.act = getCtx().currentTime + 0.12;
+  W.heard = new Set(); W.cnt = new Map(); W.cntOn = null; W.act = getCtx().currentTime - (continuing ? 0.03 : 0); W.heardHtml = '';
   if (g && mic.rec) mic.recNote({ ev: 'target', midis: g.notes.map((n) => n.midi) });
   if (!g) { waitFinish(); return; }
   W.anim = g.t;
@@ -694,9 +696,10 @@ function waitFrame(fr) {
   const want = g.notes.map((n) => (g.notes.length > 1 && !mic.verifiable(n.midi, allM) ? `<span style="opacity:.45" title="ไมค์มือถือแยกเสียงนี้ไม่ได้ ไม่ตรวจ">${esc(noteName(n.midi))}*</span>` : esc(noteName(n.midi)))).join(' + ');
   const unchecked = g.notes.length > 1 && g.notes.some((n) => !mic.verifiable(n.midi, allM));
   const heardName = fr.midi != null && fr.clarity > 0.8 ? noteName(Math.round(fr.midi)) : '…';
-  $('#w-heard').innerHTML = `ดีด <span style="color:var(--spruce)">${want}</span> <span class="hint">ได้ยิน ${esc(heardName)}</span>` + (unchecked ? '<div class="hint" style="font-size:11px">* ไมค์มือถือแยกเสียงนี้ออกจากเสียงก้องของตัวกีตาร์ไม่ได้ เลยไม่ตรวจ (แต่ดีดให้ครบนะ)</div>' : '');
+  const html = `ดีด <span style="color:var(--spruce)">${want}</span> <span class="hint">ได้ยิน ${esc(heardName)}</span>` + (unchecked ? '<div class="hint" style="font-size:11px">* ไมค์มือถือแยกเสียงนี้ออกจากเสียงก้องของตัวกีตาร์ไม่ได้ เลยไม่ตรวจ (แต่ดีดให้ครบนะ)</div>' : '');
+  if (html !== W.heardHtml) { $('#w-heard').innerHTML = html; W.heardHtml = html; }
   if (fr.time < W.act) return;
-  if (fr.lastOnset >= W.act - 0.03 && fr.time - fr.lastOnset < 0.45) {
+  if (isNewOnset(fr.lastOnset, W.act, W.consumed ?? -Infinity) && fr.time - fr.lastOnset < 0.45) {
     const all = g.notes.map((x) => x.midi), need = SENS[mic.sens].frames;
     if (W.cntOn !== fr.lastOnset) { W.cntOn = fr.lastOnset; W.cnt = new Map(); }
     // a chord's notes must be plucked together, not collected one string at a time
@@ -706,7 +709,7 @@ function waitFrame(fr) {
       if (W.heard.has(n.id)) continue;
       const ok = mic.hears(n.midi, all);
       if (mic.rec) mic.recNote({ ev: 'h', m: n.midi, ok: ok ? 1 : 0 });
-      if (ok) { const c = (W.cnt.get(n.id) || 0) + 1; W.cnt.set(n.id, c); if (c >= need) W.heard.add(n.id); } // the same pluck must be recognised on enough frames
+      if (confirmEvidence(W.cnt,n.id,fr.lastOnset,fr.time,ok,need)) W.heard.add(n.id);
     }
   }
   // chords: every note the mic can tell apart must be heard (share set by the sensitivity)
@@ -714,7 +717,7 @@ function waitFrame(fr) {
   // (2–3 notes: all of them at the strict levels; big strums: a share — a phone can't pick out every string)
   const big = g.notes.length > 3;
   const need = vn <= 1 ? 1 : big ? Math.max(vn <= 2 ? 1 : 2, Math.round(vn * SENS[mic.sens].chord)) : mic.sens <= 3 ? vn : vn - 1;
-  if (W.heard.size >= need) { if (mic.rec) mic.recNote({ ev: 'ok', midis: g.notes.map((n) => n.midi) }); W.done++; PR.addXP(1); BURST.push({ t: getCtx().currentTime, strings: g.notes.map((n) => n.string) }); $('#tabwrap').classList.add('ok'); setTimeout(() => $('#tabwrap').classList.remove('ok'), 160); W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; setTimeout(() => W.on && waitTarget(), 0); W.act = fr.time + 10; }
+  if (W.heard.size >= need) { if (mic.rec) mic.recNote({ ev: 'ok', midis: g.notes.map((n) => n.midi) }); W.done++; PR.addXP(1); BURST.push({ t: getCtx().currentTime, strings: g.notes.map((n) => n.string) }); $('#tabwrap').classList.add('ok'); setTimeout(() => $('#tabwrap').classList.remove('ok'), 160); W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; W.consumed = fr.lastOnset; waitTarget(true); }
 }
 function waitFinish() {
   const total = W.done + W.skips, acc = total ? Math.round((W.done / total) * 100) : 0;
@@ -742,7 +745,7 @@ $('#w-hint').addEventListener('click', () => {
   g.notes.forEach((n) => pluck(n.midi, now, Math.min(1.2, n.dur / bps()), 0.5));
   W.act = now + 1.3;
 });
-$('#w-skip').addEventListener('click', () => { if (!W.on) return; if (mic.rec) mic.recNote({ ev: 'skip' }); W.skips++; W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; waitTarget(); });
+$('#w-skip').addEventListener('click', () => { if (!W.on) return; if (mic.rec) mic.recNote({ ev: 'skip' }); W.skips++; W.consumed = Math.max(W.consumed ?? -Infinity,mic.lastOnset); W.gi++; if (W.gi >= W.groups.length && S.loop) W.gi = 0; waitTarget(); });
 
 // ================= GAME =================
 const G = { on: false, run: false, paused: false, notes: [], t0: 0, pauseAt: 0, endT: 0, la: 0, B: 1, score: 0, combo: 0, maxCombo: 0, res: null, fx: [], used: new Map(), unsub: null, raf: 0, timer: 0, clickNext: 0, click: true, latency: LS.get('lat', 0.06), speed: 1 };
@@ -785,8 +788,8 @@ async function startGame() {
   const [la, lb] = loopRange();
   G.B = (S.song.bpm * G.speed) / 60; G.la = la;
   G.notes = S.song.notes.filter((n) => n.t >= la - 1e-6 && n.t < lb - 1e-6).map((n) => ({ ...n, time: (n.t - la) / G.B, hit: null, m: measureAt(n.t) }));
-  G.endT = (lb - la) / G.B + 0.8;
-  G.t0 = getCtx().currentTime + 3; G.score = 0; G.combo = 0; G.maxCombo = 0; G.res = { p: 0, g: 0, o: 0, m: 0 }; G.fx = []; G.used = new Map();
+  G.endT = (lb - la) / G.B + Math.max(0.8, 0.28 + G.latency + 0.45);
+  G.t0 = getCtx().currentTime + 3; G.score = 0; G.combo = 0; G.maxCombo = 0; G.res = { p: 0, g: 0, o: 0, m: 0 }; G.fx = []; G.used = new Map(); G.evidence = new Map(); G.evidenceOnset = null;
   G.clickNext = -Math.ceil((3 * G.B) / (4 / S.song.beatType)) * (4 / S.song.beatType);
   G.run = true; G.paused = false;
   if (G.unsub) G.unsub(); G.unsub = mic.listen(gameFrame);
@@ -815,7 +818,7 @@ function gameTick() {
 const JUDGE = { p: ['เพอร์เฟกต์', '#efc77e', 100], g: ['ดี', '#6fdc8c', 70], o: ['โอเค', '#5ec8ff', 40] };
 function gameFrame(fr) {
   if (!G.run || G.paused) return;
-  if (fr.lastOnset < 0 || fr.time - fr.lastOnset > 0.3) return;
+  if (fr.lastOnset < 0 || fr.time - fr.lastOnset > 0.45) return;
   const ot = fr.lastOnset - G.latency - G.t0;
   // one pluck belongs to one onset group: only notes (almost) as close in time as the nearest candidate
   const cands = [];
@@ -824,13 +827,14 @@ function gameFrame(fr) {
     if (n.time >= ot - 0.28) cands.push(n);
   }
   if (!cands.length) return;
-  const near = Math.min(...cands.map((n) => Math.abs(n.time - ot)));
-  const chord = cands.filter((n) => Math.abs(Math.abs(n.time - ot) - near) <= 0.06).map((n) => n.midi);
-  for (const n of cands) {
+  const closest = cands.reduce((a,b)=>Math.abs(b.time-ot)<Math.abs(a.time-ot)?b:a);
+  const grp = cands.filter(n=>Math.abs(n.time-closest.time)<0.001/G.B);
+  const chord = [...new Set(grp.map(n=>n.midi))];
+  if(G.evidenceOnset!==fr.lastOnset){G.evidenceOnset=fr.lastOnset;G.evidence.clear();}
+  for (const n of grp) {
     if (n.hit) continue;
-    if (Math.abs(n.time - ot) > near + 0.06) continue;
     if (G.used.get(n.midi) === fr.lastOnset) continue;
-    if (!mic.hears(n.midi, chord)) continue;
+    if (!confirmEvidence(G.evidence,n.id,fr.lastOnset,fr.time,mic.hears(n.midi,chord),SENS[mic.sens].frames)) continue;
     const d = Math.abs(n.time - ot);
     const j = d < 0.1 ? 'p' : d < 0.2 ? 'g' : 'o';
     n.hit = j; n.d = +(n.time - ot).toFixed(3); G.used.set(n.midi, fr.lastOnset); G.res[j]++;
@@ -841,7 +845,6 @@ function gameFrame(fr) {
     hud();
   }
   // chord notes the mic can't tell apart (e.g. the same note an octave up) follow the rest of their chord
-  const grp = cands.filter((n) => Math.abs(n.time - ot) <= near + 0.06);
   const hitNow = grp.find((n) => n.hit && G.used.get(n.midi) === fr.lastOnset);
   if (hitNow) for (const n of grp) if (!n.hit && !mic.verifiable(n.midi, chord)) { n.hit = hitNow.hit; n.d = hitNow.d; G.res[n.hit]++; }
 }
@@ -858,7 +861,7 @@ function gameLoop() {
   const now = audioNow();
   const gt = G.run ? (G.paused ? G.pauseAt : now) - G.t0 : -3;
   if (G.run && !G.paused) {
-    for (const n of G.notes) { if (n.time > gt - 0.36) break; if (!n.hit) { n.hit = 'm'; G.res.m++; G.combo = 0; G.fx.push({ s: n.string, t: now, txt: 'พลาด', col: '#ff6b5b' }); hud(); } }
+    for (const n of G.notes) { if (n.time > gt - (0.28 + G.latency + 0.45)) break; if (!n.hit) { n.hit = 'm'; G.res.m++; G.combo = 0; G.fx.push({ s: n.string, t: now, txt: 'พลาด', col: '#ff6b5b' }); hud(); } }
     if (gt > G.endT) finishGame();
   }
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0d0807'); bg.addColorStop(1, '#24160f');
