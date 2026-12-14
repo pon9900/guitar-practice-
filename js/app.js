@@ -2,6 +2,7 @@
 import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js';
 import { getCtx, unlockAudio, pluck, click, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js';
 import * as PR from './progress.js';
+import { makeBeatClock, drainBeatClock } from './beat-clock.js';
 import { chordModel } from './chord-coach.js';
 import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js';
 
@@ -299,7 +300,7 @@ async function importFile(f) {
 $('#file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); });
 
 // ================= SONG VIEW =================
-const S = { song: null, entry: null, beat: 0, mode: 'listen', speed: 1, loop: false, la: 0, lb: 0, sound: true, click: false, count: true, playing: false, ppb: 80, barSet: new Set(), xml: '', cfg: {} };
+const S = { song: null, entry: null, beat: 0, mode: 'listen', speed: 1, loop: false, la: 0, lb: 0, sound: true, click: LS.get('practice-click', false) === true, count: true, playing: false, ppb: 80, barSet: new Set(), xml: '', cfg: {} };
 const P = { segs: [{ time0: 0, beat0: 0 }], idx: 0, clickNext: 0, timer: 0, srcs: [], end: null };
 
 async function openSong(entry) {
@@ -341,11 +342,16 @@ async function openSong(entry) {
   if (S.loop) S.beat = song.measures[S.la].t;
 }
 function saveCfg() { if (!S.entry) return; Object.assign(S.cfg, { speed: S.speed, loop: S.loop, la: S.la, lb: S.lb }); LS.set('song:' + S.entry.key, S.cfg); }
+function syncPracticeClick() {
+  setSw($('#o-click'), S.click);
+  const b=$('#practice-click'); b.classList.toggle('on',S.click); b.setAttribute('aria-pressed',String(S.click));
+  b.textContent='เมโทรนอม '+(S.click?'เปิด':'ปิด');
+}
 function syncSongUI() {
   const s = S.song;
   $('#spd-l').textContent = Math.round(S.speed * 100) + '%';
   $('#s-bpm').textContent = `${Math.round(s.bpm * S.speed)} BPM • ${s.beats}/${s.beatType}`;
-  setSw($('#o-loop'), S.loop); setSw($('#o-sound'), S.sound); setSw($('#o-click'), S.click); setSw($('#o-count'), S.count);
+  setSw($('#o-loop'), S.loop); setSw($('#o-sound'), S.sound); syncPracticeClick(); setSw($('#o-count'), S.count);
   $('#loop-range').style.opacity = S.loop ? 1 : 0.45;
   $('#la').textContent = S.la + 1; $('#lb').textContent = S.lb + 1;
   setPlayIcon();
@@ -356,7 +362,7 @@ function setPlayIcon() {
   $('#play').setAttribute('aria-label', on ? 'หยุด' : 'เล่น');
 }
 const bps = () => (S.song.bpm * S.speed) / 60; // quarter-notes per second
-function beatAt(t) { let seg = P.segs[0]; for (const s of P.segs) if (s.time0 <= t) seg = s; return seg.beat0 + (t - seg.time0) * bps(); }
+function beatAt(t) { let seg = P.segs[0]; for (const s of P.segs) if (s.time0 <= t) seg = s; return seg.beat0 + (t - seg.time0) * (P.B || bps()); }
 function loopRange() { if (!S.loop) return [0, S.song.total]; const ms = S.song.measures; return [ms[S.la].t, ms[S.lb].t + ms[S.lb].len]; }
 function firstIdx(beat) { const n = S.song.notes; let lo = 0, hi = n.length; while (lo < hi) { const m = (lo + hi) >> 1; if (n[m].t < beat - 1e-6) lo = m + 1; else hi = m; } return lo; }
 function measureAt(beat) { const ms = S.song.measures; let lo = 0, hi = ms.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ms[m].t <= beat + 1e-6) lo = m; else hi = m - 1; } return lo; }
@@ -372,7 +378,9 @@ function play(withCount = S.count) {
   let lead = 0.08;
   P.clicks = [];
   if (withCount) { for (let k = 0; k < song.beats; k++) P.clicks.push(click(now + lead + (k * step) / bps(), k === 0)); lead += (song.beats * step) / bps(); }
+  P.B = bps();
   P.segs = [{ time0: now + lead, beat0: start }];
+  P.metro = {}; P.metro.clock = practiceClock(start,now+lead,S.loop,P.B);
   P.idx = firstIdx(start); P.clickNext = Math.ceil(start / step - 1e-6) * step; P.end = null; P.srcs = [];
   S.playing = true;
   clearInterval(P.timer); P.timer = setInterval(tick, 25); tick();
@@ -382,17 +390,8 @@ function play(withCount = S.count) {
   P.watch = setTimeout(() => { if (S.playing && !audioRunning()) { pause(); toast('เปิดเสียงไม่สำเร็จ แตะ ▶ อีกครั้ง (ถ้ายังไม่ได้ ให้ปิดแอปแล้วเปิดใหม่)', 4500); } }, 1200);
 }
 function tick() {
-  const c = getCtx(), now = c.currentTime, hz = now + 0.25, song = S.song, [la, lb] = loopRange(), B = bps(), step = 4 / song.beatType;
-  if (S.click) {
-    for (let guard = 0; guard < 64; guard++) {
-      const seg = P.segs[P.segs.length - 1], cb = P.clickNext;
-      if (cb >= lb - 1e-6) break;
-      const tm = seg.time0 + (cb - seg.beat0) / B;
-      if (tm > hz) break;
-      if (tm >= now - 0.01) P.clicks.push(click(tm, S.barSet.has(cb.toFixed(3)), 0.6));
-      P.clickNext += step;
-    }
-  }
+  const c = getCtx(), now = c.currentTime, hz = now + 0.25, song = S.song, [la, lb] = loopRange(), B = P.B, step = 4 / song.beatType;
+  if (S.click) tickPracticeClock(P.metro,now,0.72);
   for (let guard = 0; guard < 512; guard++) {
     const seg = P.segs[P.segs.length - 1], n = song.notes[P.idx];
     const inRange = n && n.t < lb - 1e-6;
@@ -422,7 +421,7 @@ function pause() {
   S.beat = clamp(Math.max(beatAt(heard), P.segs[0].beat0), 0, S.song.total);
   for (const x of P.srcs) { try { x.s.stop(); } catch (e) {} }
   for (const s of P.clicks || []) { try { s.stop(); } catch (e) {} }
-  P.srcs = []; P.clicks = [];
+  P.srcs = []; P.clicks = []; if(P.metro){stopClicks(P.metro);P.metro=null;}
   setPlayIcon(); keepAwake(false);
 }
 function restartIfPlaying() { if (S.playing) { pause(); play(false); } }
@@ -436,10 +435,21 @@ $('#play').addEventListener('click', () => {
 $('#rew').addEventListener('click', () => { const was = S.playing; pause(); S.beat = loopRange()[0]; if (W.on) waitJump(); if (was) play(false); });
 $('#back').addEventListener('click', () => show('songs'));
 $('#spd').addEventListener('input', (e) => { S.speed = e.target.value / 100; syncSongUI(); saveCfg(); });
-$('#spd').addEventListener('change', restartIfPlaying);
+$('#spd').addEventListener('change', () => { restartIfPlaying(); if(W.on&&S.click) startWaitClock(); });
 $('#o-loop').addEventListener('click', () => { S.loop = !S.loop; if (S.loop) { const [a, b] = loopRange(); if (S.beat < a || S.beat >= b) S.beat = a; } syncSongUI(); saveCfg(); restartIfPlaying(); if (W.on) waitJump(); });
 $('#o-sound').addEventListener('click', () => { S.sound = !S.sound; syncSongUI(); });
-$('#o-click').addEventListener('click', () => { S.click = !S.click; if (S.click && S.playing) P.clickNext = Math.ceil(beatAt(getCtx().currentTime + 0.25) / (4 / S.song.beatType)) * (4 / S.song.beatType); syncSongUI(); });
+function togglePracticeClick(){
+  if(!S.song)return;
+  S.click=!S.click;LS.set('practice-click',S.click);
+  if(S.click){
+    if(S.playing||W.on){const c=getCtx();if(c.state!=='running')c.resume().catch(()=>{});}
+    if(W.on)startWaitClock();
+    else if(S.playing&&P.metro?.clock){const now=getCtx().currentTime,c=P.metro.clock;c.cycle=0;c.index=0;c.when=Math.max(c.when,now+0.01);tickPracticeClock(P.metro,now,0.72);}
+  }else{if(P.metro)stopClicks(P.metro);stopWaitClock();}
+  syncPracticeClick();
+}
+$('#o-click').addEventListener('click',togglePracticeClick);
+$('#practice-click').addEventListener('click',togglePracticeClick);
 $('#o-count').addEventListener('click', () => { S.count = !S.count; syncSongUI(); });
 $$('[data-l]').forEach((b) => b.addEventListener('click', () => {
   const n = S.song.measures.length, k = b.dataset.l;
@@ -681,7 +691,7 @@ function waitJump() {
   W.groups = waitGroups();
   let gi = W.groups.findIndex((g) => g.t >= S.beat - 1e-3);
   if (gi < 0) gi = 0;
-  W.gi = gi; W.consumed = -Infinity; waitTarget();
+  W.gi = gi; W.consumed = -Infinity; waitTarget(); if(W.on&&S.click)startWaitClock();
 }
 // ---- mic sensitivity (shared by "wait" and the game) ----
 const SENS_L = ['', 'เข้มมาก', 'เข้ม', 'กลาง', 'ไว', 'ไวมาก'];
@@ -781,6 +791,7 @@ function waitFinish() {
 }
 function waitStop() {
   cancelMicStart('wait');
+  stopWaitClock();
   if (!W.on) return;
   W.on = false; W.anim = null; if (W.unsub) W.unsub(); W.unsub = null;
   if (mic.rec) recFinish();
@@ -845,6 +856,27 @@ async function startGame() {
   if (G.unsub) G.unsub(); G.unsub = mic.listen(gameFrame);
   clearInterval(G.timer); G.timer = setInterval(gameTick, 25);
   keepAwake(true); hud();
+}
+function practiceClock(start,when,repeat,B=bps()){
+  const [lo,hi]=loopRange();
+  return makeBeatClock({measures:S.song.measures,step:4/S.song.beatType,bps:B,lo,hi,start,when,repeat});
+}
+function tickPracticeClock(owner,now,volume){
+  if(!owner)return;
+  for(const b of drainBeatClock(owner.clock,now))scheduledClick(owner,b.time,b.accent,volume);
+}
+function stopWaitClock(){
+  clearInterval(W.metroTimer);W.metroTimer=0;
+  if(W.metro){stopClicks(W.metro);W.metro=null;}
+}
+function startWaitClock(){
+  stopWaitClock();if(!W.on||!S.click)return;
+  const now=getCtx().currentTime,[lo,hi]=loopRange();
+  const target=W.groups[W.gi]?.t??S.beat;
+  const start=clamp(S.song.measures[measureAt(target)].t,lo,hi);
+  W.metro={clock:practiceClock(start>=hi?lo:start,now+0.06,true)};
+  const tick=()=>{if(W.on&&S.click)tickPracticeClock(W.metro,getCtx().currentTime,0.48);};
+  tick();W.metroTimer=setInterval(tick,25);
 }
 function stopClicks(owner) {
   for (const node of owner.clicks || []) { try { node.stop(); } catch (e) {} }
@@ -988,7 +1020,7 @@ $('#g-pause').addEventListener('click', () => {
   gamePanel(`<h2>หยุดชั่วคราว</h2><div class="row" style="margin-top:14px"><button class="btn" id="gq" style="flex:1">ออก</button><button class="btn" id="gre" style="flex:1">เริ่มใหม่</button><button class="btn pri" id="gco" style="flex:1">เล่นต่อ</button></div>`);
   $('#gq').onclick = closeGame;
   $('#gre').onclick = () => { G.run = false; clearInterval(G.timer); stopClicks(G); if (G.unsub) G.unsub(); G.unsub = null; mic.stop(); keepAwake(false); gameIntro(); };
-  $('#gco').onclick = () => { const now = getCtx().currentTime; G.t0 += now - G.pauseAt + 1.5; G.paused = false; hidePanel(); };
+  $('#gco').onclick = () => { const now = getCtx().currentTime, step = 4 / S.song.beatType; G.clickNext = Math.ceil(((G.pauseAt-G.t0)*G.B)/step-1e-6)*step; G.t0 += now - G.pauseAt + 1.5; G.paused = false; hidePanel(); };
 });
 
 // ================= TUNER =================
