@@ -2,7 +2,7 @@
 // chosen by each rhythm's name in the manual - not the instrument's recordings.
 // Drums  k kick s snare h hat o open p pedal d ride r rim t/m/l toms c clap q/g conga a maracas v clave b bell
 // Bass   R root 3 third 5 fifth 6 sixth 8 octave      Chords  X held x short 1-4 broken
-import { drum, play, load, output } from './piano-voice.js?v=18';
+import { drum, play, load, output } from './piano-voice.js?v=19';
 
 const P = {
   beat8:{label:'8 บีต',meter:4,div:2,bpm:[96,124],k:['x...x...','x..xx...','x...x.x.'],s:['..x...x.'],h:['xxxxxxxx'],bass:['R...R.5.','R..RR...','R.R.5.R.'],comp:['X...X...','x.xx.xx.','12343232'],inst:[0,4,25,27]},
@@ -67,8 +67,12 @@ export function readChord(notes) {
 export function voicing(c,shift=0) { return c.notes.map(i=>{ let n=48+(c.root+i)%12; if (n<53) n+=12; return n+shift; }).sort((a,b)=>a-b); }
 const bassNote = (c,s,shift=0) => { const low=(c.root>7?24:36)+c.root+shift, iv={R:0,3:c.notes[1],5:c.notes[2],6:9,8:12}[s]; return low+iv; };
 
+// Chords for the band to play by itself, one per bar, until a chord is chosen.
+const loops = {minor:[chord(9,'m'),chord(5),chord(0),chord(7)],pop:[chord(0),chord(9,'m'),chord(5),chord(7)],blues:[chord(0,'7'),chord(5,'7'),chord(0,'7'),chord(7,'7')],jazz:[chord(2,'m7'),chord(7,'7'),chord(0,'maj7'),chord(9,'m7')],simple:[chord(0),chord(5),chord(7),chord(0)]};
+const loopOf = {tango:'minor',dance:'minor',latin:'minor',shuffle:'blues',funk:'blues',swing:'jazz',jazzwaltz:'jazz',bossa:'jazz',waltz:'simple',march:'simple',country:'simple',reggae:'simple'};
+export const autoChord = (style,bar) => loops[loopOf[style]||'pop'][bar%4];
 export function band(getCtx,onBeat=()=>{}) {
-  let run = null, volume = 0.75, current = null, shift = 0;
+  let run = null, volume = 0.75, current = null, shift = 0, auto = true;
   const gain = () => { const g=getCtx().createGain(); g.gain.value=volume; g.connect(output()); return g; };
   const beatLength = () => 60/run.bpm;
   function step(a,i,at) {
@@ -82,12 +86,13 @@ export function band(getCtx,onBeat=()=>{}) {
       }
     }
     for (const [d,line] of Object.entries(a.drums)) if (line[k]==='x') drum(d,at,strong?0.85:0.62,out);
-    if (!current) return;
+    const now = current || (auto ? autoChord(a.id,Math.floor(i/n)) : null);
+    if (!now) return;
     const bass=programs(a)[1], b=a.bass[k];
-    if (b && b!=='.') { let len=1; while (len<a.div*2 && a.bass[(k+len)%n]==='.') len++; play(bass,bassNote(current,b,shift),strong?98:84,{when:at,length:len*unit*0.92,gain:1.15,to:out}); }
+    if (b && b!=='.') { let len=1; while (len<a.div*2 && a.bass[(k+len)%n]==='.') len++; play(bass,bassNote(now,b,shift),strong?98:84,{when:at,length:len*unit*0.92,gain:1.15,to:out}); }
     const c=a.comp[k];
     if (!c || c==='.') return;
-    const v=voicing(current,shift);
+    const v=voicing(now,shift);
     if (c==='X') { let len=1; while (len<n && a.comp[(k+len)%n]==='.') len++; v.forEach(x=>play(a.inst,x,66,{when:at,length:len*unit*0.97,gain:0.55,to:out})); }
     else if (c==='x') v.forEach(x=>play(a.inst,x,strong?74:66,{when:at,length:unit*0.8,gain:0.55,to:out}));
     else { const j=Number(c)-1; play(a.inst,j<v.length?v[j]:v[j-v.length]+12,72,{when:at,length:unit*2,gain:0.7,to:out}); }
@@ -111,7 +116,7 @@ export function band(getCtx,onBeat=()=>{}) {
     run={ctx:c,out:gain(),a,bpm,i:0,next:c.currentTime+0.06,beats:[],fill:null};
     run.timer=setInterval(tick,30); tick();
   }
-  return {start,stop,get playing(){return !!run}, get chord(){return current}, setChord(c){current=c}, transpose(v){shift=v},
+  return {start,stop,get playing(){return !!run}, get chord(){return current}, setChord(c){current=c}, auto(v){auto=v}, transpose(v){shift=v},
     tempo(v){if(run) run.bpm=v}, volume(v){volume=v;if(run) run.out.gain.value=v},
     change(a){if(run){const b=run.bpm;start(a,b)}},
     fill(){ if(!run) return false; const n=run.a.meter*run.a.div, i=run.i, left=n-i%n; run.fill={from:left<run.a.div?i+left:i,to:left<run.a.div?i+left+n:i+left}; return true; }};

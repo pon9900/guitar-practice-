@@ -1,6 +1,6 @@
 // Sampled General MIDI instruments (FluidR3 GM, CC BY 3.0) and a drum kit.
 // Each instrument is one small file, fetched the first time it is used.
-import { getCtx } from './audio.js?v=18';
+import { getCtx } from './audio.js?v=19';
 
 const banks = new Map(), order = [], keep = 8;
 let bus = null, busCtx = null, level = 1;
@@ -16,6 +16,10 @@ export function output() {
 }
 export function setLevel(v) { level = v; if (bus) bus.gain.value = v; }
 
+// Phones replace the live audio context on the first tap. Decode on a separate
+// one, so an instrument that is still loading is not lost with the old context.
+let decoder = null;
+const decoding = () => decoder ||= new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1,1,44100);
 const decode = (c,data) => new Promise((ok,bad)=>{ const p=c.decodeAudioData(data,ok,bad); p?.catch?.(()=>{}); });
 // Encoders add a short silence. Remove it so keys respond at once, and blend
 // the loop point of sustained instruments so held notes do not click.
@@ -48,7 +52,7 @@ export function load(id) {
     const file = id==='drums' ? 'drums' : String(id).padStart(3,'0');
     const r = await fetch('sounds/'+file+'.bin'); if (!r.ok) throw Error('sound '+r.status);
     const data = await r.arrayBuffer(), size = new DataView(data).getUint32(0,true);
-    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,size))), c = getCtx();
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,size))), c = decoding();
     bank.notes = await Promise.all(head.notes.map(async([key,at,len])=>({key,...prepare(c,await decode(c,data.slice(4+size+at,4+size+at+len)),head.loop)})));
   })();
   bank.ready.catch(()=>banks.delete(id));

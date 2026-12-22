@@ -1,4 +1,4 @@
-import { handSteps } from './piano-core.js?v=18';
+import { handSteps } from './piano-core.js?v=19';
 // Simplified teaching arrangements. One bass attack on each bar's downbeat.
 // Lowercase letters are one octave above uppercase. '/' is an eighth note.
 const pitches = {B_:59,C:60,D:62,E:64,F:65,G:67,A:69,B:71,c:72,d:74,e:76,f:77,g:79};

@@ -1,13 +1,13 @@
-import { inputList, inputRank, preferredInput } from './midi-inputs.js?v=18';
-import { pianoLink } from './piano-link.js?v=18';
-import { pieces, forHand, phrases, timeGrid } from './piano-course.js?v=18';
-import { initStudio } from './piano-studio.js?v=18';
-import { unlockAudio, getCtx, mic, practiceClick } from './audio.js?v=18';
-import { noteName, midiToFreq } from './music.js?v=18';
-import * as progress from './progress.js?v=18';
-import { initControl } from './piano-control.js?v=18';
-import { analyze, keep, tipText } from './piano-tutor.js?v=18';
-import { lessons, Practice, melody, score, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js?v=18';
+import { inputList, inputRank, preferredInput } from './midi-inputs.js?v=19';
+import { pianoLink } from './piano-link.js?v=19';
+import { pieces, forHand, phrases, timeGrid } from './piano-course.js?v=19';
+import { initStudio } from './piano-studio.js?v=19';
+import { unlockAudio, getCtx, mic, practiceClick } from './audio.js?v=19';
+import { noteName, midiToFreq } from './music.js?v=19';
+import * as progress from './progress.js?v=19';
+import { initControl } from './piano-control.js?v=19';
+import { analyze, keep, tipText } from './piano-tutor.js?v=19';
+import { lessons, Practice, melody, score, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js?v=19';
 
 const names = notes => notes.map(n => noteName(n).replace('#','♯')).join(' · ');
 const describe = n => solfege[white(n) || white(n-1)] + (white(n) ? '' : '♯');

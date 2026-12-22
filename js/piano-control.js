@@ -1,11 +1,11 @@
 // The 888-SG front panel, working inside the app: same keys, same ranges and
 // same menu as the manual. Standard MIDI is also sent when a piano is attached.
-import { hex, decode, isNoise, volumeMessage, identityRequest, toneMessages, selection, learnable, preferredOutput, midiFile, readMidiFile } from './midi-protocol.js?v=18';
-import { loadCatalogue, search, categories, panelSteps, panelButtons, programOf, demos } from './piano-db.js?v=18';
-import { band, arrangement, chord, readChord, voicing } from './piano-rhythm.js?v=18';
-import { play, load, setLevel, output as mix } from './piano-voice.js?v=18';
-import { practiceClick } from './audio.js?v=18';
-import { inputRank } from './midi-inputs.js?v=18';
+import { hex, decode, isNoise, volumeMessage, identityRequest, toneMessages, selection, learnable, preferredOutput, midiFile, readMidiFile } from './midi-protocol.js?v=19';
+import { loadCatalogue, search, categories, panelSteps, panelButtons, programOf, demos } from './piano-db.js?v=19';
+import { band, arrangement, chord, readChord, voicing } from './piano-rhythm.js?v=19';
+import { play, load, loaded, setLevel } from './piano-voice.js?v=19';
+import { practiceClick } from './audio.js?v=19';
+import { inputRank } from './midi-inputs.js?v=19';
 
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read = (key,fallback) => { try { const v=JSON.parse(localStorage.getItem(key)); return v && typeof v==='object' && Array.isArray(v)===Array.isArray(fallback) ? v : fallback; } catch { return fallback; } };
@@ -15,7 +15,7 @@ const wait = ms => new Promise(r=>setTimeout(r,ms));
 const pad3 = n => String(n).padStart(3,'0');
 const signed = n => n>0 ? '+'+n : String(n);
 
-const defaults = {tone:0,tone2:48,rhythm:0,song:9,tempo:0,volume:13,acc:12,transpose:0,touch:true,split:false,dual:false,light:true};
+const defaults = {tone:0,tone2:48,rhythm:0,song:9,tempo:0,volume:13,acc:12,transpose:0,touch:true,split:false,dual:false,light:true,auto:true};
 const ranges = {tone:[0,999],tone2:[0,999],rhythm:[0,999],song:[1,150],tempo:[30,300],volume:[0,16],acc:[0,16],transpose:[-12,12]};
 const kept = Object.keys(defaults);
 const clean = v => Object.fromEntries(kept.map(k=>[k,ranges[k] ? (k==='tempo' && !v[k] ? 0 : int(v[k],...ranges[k],defaults[k])) : typeof v[k]==='boolean' ? v[k] : defaults[k]]));
@@ -61,8 +61,8 @@ export function initControl(host) {
     <p id="pc-note" role="status"></p>
     <section id="pc-panel">
       <button id="pc-lcd" data-do="pick" aria-label="เลือกจากรายการ"><span><b id="pc-code"></b><i id="pc-beat"></i></span><strong id="pc-name"></strong><small id="pc-info"></small></button>
-      <div id="pc-ask" hidden><b>คีย์บนเปียโนเปลี่ยนเสียงตามไหม?</b><div class="pc-line"><button data-heard="1">เปลี่ยนแล้ว</button><button data-heard="0">ไม่เปลี่ยน · ใช้เสียงจากแอป</button></div></div>
-      <div id="pc-pads" hidden>${pads.map((c,i)=>`<button data-pad="${i}">${c.name}</button>`).join('')}</div>
+      <div id="pc-ask" hidden><b>ตอนนี้คีย์เปียโนใช้เสียงจากแอป · ตัวเปียโนเองเปลี่ยนเสียงตามด้วยไหม?</b><div class="pc-line"><button data-heard="1">เปลี่ยนด้วย · ใช้เสียงเปียโน</button><button data-heard="0">ไม่เปลี่ยน · ใช้เสียงจากแอป</button></div></div>
+      <div id="pc-pads" hidden><button data-auto="1">อัตโนมัติ</button><button data-auto="0">กลองล้วน</button>${pads.map((c,i)=>`<button data-pad="${i}">${c.name}</button>`).join('')}</div>
       <div id="pc-keys">${keys.map(([k,t,s])=>`<button data-key="${k}"><b>${t}</b><small>${s}</small></button>`).join('')}</div>
       <div id="pc-menu">${menus.map(([k,code,t])=>`<div data-row="${k}"><span><b>${t}</b><small>${code}</small></span><button data-dec="${k}" aria-label="ลด ${t}">−</button><output></output><button data-inc="${k}" aria-label="เพิ่ม ${t}">+</button></div>`).join('')}
         <button class="pc-gate" data-do="pick2"></button></div>
@@ -79,7 +79,7 @@ export function initControl(host) {
 
   // ---- sound ----
   const group = band(getCtx,b=>{beat=b;showBeat()});
-  const applyLevels = () => { setLevel((state.volume/16)**1.4*1.35); group.volume((state.acc/16)**1.3*1.1); group.transpose(state.transpose); if (tune.gain) tune.gain.gain.value=tune.volume; };
+  const applyLevels = () => { setLevel((state.volume/16)**1.4*1.35); group.volume((state.acc/16)**1.3*1.1); group.transpose(state.transpose); group.auto(state.auto && !state.chord); if (tune.gain) tune.gain.gain.value=tune.volume; };
   const warm = () => { load(program(state.tone)).catch(()=>{}); if (state.dual) load(program(state.tone2)).catch(()=>{}); };
   const all = stops => { const s=stops.filter(Boolean); return s.length ? ()=>s.forEach(f=>f()) : null; };
   function voice(n,velocity=88,only2=false) {
@@ -178,24 +178,42 @@ export function initControl(host) {
   }
 
   // ---- machine functions ----
-  let toneTimer;
+  let toneTimer, rhythmTimer, sample=[];
+  async function hear(index) {
+    const id=program(index), wantedTone=state.tone;
+    if (!loaded(id)) note('กำลังโหลดเสียง…');
+    try { await load(id); } catch { note('โหลดเสียงไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่','bad'); return; }
+    if ($('note').textContent==='กำลังโหลดเสียง…') note();
+    if (!dialog.open || state.tone!==wantedTone) return;
+    sample.splice(0).forEach(s=>s?.()); const t=getCtx().currentTime+0.02;
+    [60,64,67].forEach((n,i)=>{
+      if (viaPiano && output) setTimeout(()=>{const s=speak(n);setTimeout(()=>s?.(),500)},i*170);
+      else sample.push(play(id,n+state.transpose,96,{when:t+i*0.17,length:0.7}));
+    });
+  }
+  // A piano keeps its own sound unless it obeys MIDI, so use the app's sound
+  // for its keys until the player says the piano itself has changed.
+  function keysFollow(sent) {
+    if (!state.tone || !(inputName() || linkState()==='receive') || cap('toneKeys')!==undefined || host.appKeys() || read('gp:piano-keys-chosen:1',{}).on) return;
+    host.setAppKeys(true);
+    if (sent) $('ask').hidden=false; else note('คีย์เปียโนใช้เสียงจากแอปแล้ว · หมุนเสียงที่ตัวเปียโนลง');
+  }
   function toneChanged(preview=false) {
     warm(); clearTimeout(toneTimer);
     toneTimer=setTimeout(async()=>{
       const x=item('tone',state.tone); if (!x) return;
-      if (output && await send(toneCommands(x)) && inputName() && cap('toneKeys')===undefined && !host.appKeys()) $('ask').hidden=false;
-      if (preview) { try { await load(program(x.index)); } catch { note('โหลดเสียงไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่','bad'); return; }
-        const c=getCtx(), out=(viaPiano && output) ? null : mix(); if (out && dialog.open) [60,64,67].forEach((n,i)=>play(program(x.index),n+state.transpose,88,{when:c.currentTime+0.02+i*0.17,length:0.6})); }
+      if (preview) hear(x.index);
+      keysFollow(!!output && await send(toneCommands(x)));
     },140);
   }
   function startRhythm() {
     stopMetro(); stopDemo(); stopTake(); state.sync=false;
     group.start(arrangement(state.rhythm,nameOf('rhythm',state.rhythm)),tempo()); applyLevels(); host.keepAwake(true); update();
   }
-  const stopRhythm = () => { group.stop(); beat=-1; showBeat(); };
+  const stopRhythm = () => { clearTimeout(rhythmTimer); group.stop(); beat=-1; showBeat(); };
   function rhythmChanged() {
     state.tempo=0; const a=arrangement(state.rhythm,nameOf('rhythm',state.rhythm));
-    if (group.playing) { group.start(a,a.bpm); applyLevels(); }
+    clearTimeout(rhythmTimer); if (!recording && !playing) rhythmTimer=setTimeout(()=>{ if (dialog.open && state.mode==='rhythm') { startRhythm(); activity(); } },group.playing?120:260);
     const m=learnedFor('R'+pad3(state.rhythm)); if (m) send(m);
   }
   function stopMetro() { if (!metro) return; clearInterval(metro.timer); metro=null; beat=-1; showBeat(); }
@@ -295,7 +313,7 @@ export function initControl(host) {
     const [lo,hi]=ranges[k]; let v=(k==='tempo'?tempo():state[k])+dir;
     v=['tone','tone2','rhythm'].includes(k) ? (v+1000)%1000 : Math.min(hi,Math.max(lo,v));
     state[k]=v;
-    if (k==='tone') toneChanged(); if (k==='tone2') warm(); if (k==='rhythm') rhythmChanged();
+    if (k==='tone') toneChanged(true); if (k==='tone2') warm(); if (k==='rhythm') rhythmChanged();
     if (k==='tempo') { group.tempo(v); host.setSpeed(v); }
     if (k==='volume') { clearTimeout(volumeTimer); volumeTimer=setTimeout(()=>send([volumeMessage(state.volume)]),60); }
     applyLevels();
@@ -308,11 +326,11 @@ export function initControl(host) {
     start() {
       if (recording || demo || playing || metro) { stopDemo(); stopTake(); if (recording) stopRecording(); stopMetro(); state.metro=0; return; }
       state.mode='rhythm'; group.playing ? stopRhythm() : startRhythm();
-      if (group.playing && !state.chord) note('กด CHORD แล้วแตะคอร์ด เพื่อให้เบสและเครื่องดนตรีเล่นตาม');
+      note(group.playing && !state.chord ? 'วงเล่นคอร์ดให้เอง · แตะคอร์ดด้านล่างเพื่อเปลี่ยน' : '');
     },
     demo() { if (demo) { stopDemo(); note(); state.mode='tone'; } else playDemo(demos.has(state.song)?state.song:nextDemo(state.song,1)); },
     fill() { if (group.playing) group.fill(); else note('กด START/STOP ก่อน แล้วกดเพื่อส่งกลอง · กดค้างเพื่อเปิด SYNC'); },
-    chord() { state.chord=!state.chord; if (!state.chord) { group.setChord(null); dropKeys(); note(); } else note('แตะคอร์ดบนจอ หรือกด 34 คีย์ซ้ายบนเปียโน · คีย์เดียวได้คอร์ดเมเจอร์'); },
+    chord() { state.chord=!state.chord; applyLevels(); if (!state.chord) { group.setChord(null); dropKeys(); note(); } else note('แตะคอร์ดบนจอ หรือกด 34 คีย์ซ้ายบนเปียโน · คีย์เดียวได้คอร์ดเมเจอร์'); },
     record() { recording ? stopRecording() : startRecording(); },
     play() { if (recording) stopRecording(); if (playing) stopTake(); else if (takes[0]) playTake(takes[0]); else note('ยังไม่มีเทคที่อัดไว้ กด RECORD ก่อน'); },
     metro() { stopRhythm(); stopDemo(); state.metro=(state.metro+1)%8; state.metro ? startMetro(state.metro) : stopMetro(); state.mode='metro'; },
@@ -350,11 +368,12 @@ export function initControl(host) {
     const lit={tone:m==='tone',rhythm:m==='rhythm',start:group.playing,demo:!!demo,fill:state.sync,chord:state.chord,record:!!recording,play:!!playing,metro:state.metro>0,menu:!!menu,bt:tune.playing};
     dialog.querySelectorAll('[data-key]').forEach(b=>{ const k=b.dataset.key; if (k in lit) b.setAttribute('aria-pressed',String(lit[k])); });
     dialog.querySelector('[data-key=start] small').textContent=(recording||demo||playing||metro)?'หยุดโหมดนี้':group.playing?'หยุดจังหวะ':'เล่นจังหวะ';
-    $('pads').hidden=!(state.chord||state.sync);
+    $('pads').hidden=!(state.chord||state.sync||group.playing);
+    dialog.querySelectorAll('[data-auto]').forEach(b=>{b.hidden=state.chord;b.setAttribute('aria-pressed',String(!group.chord && state.auto===(b.dataset.auto==='1')))});
     dialog.querySelectorAll('[data-pad]').forEach((b,i)=>b.setAttribute('aria-pressed',String(group.chord?.name===pads[i].name)));
     dialog.querySelectorAll('[data-row]').forEach(r=>{ r.querySelector('output').textContent=shownValue(r.dataset.row); r.classList.toggle('on',m===r.dataset.row); });
     dialog.querySelector('[data-do=pick2]').textContent='เสียงที่ 2: T'+pad3(state.tone2)+' '+nameOf('tone',state.tone2)+' ›';
-    if (host.appKeys() || !output || cap('toneKeys')!==undefined) $('ask').hidden=true;
+    if (!output || cap('toneKeys')!==undefined) $('ask').hidden=true;
   }
   function head() {
     const a=access(), role=linkState(), b=$('link'); b.dataset.tab=a||role?'link':''; b.dataset.do=a||role?'':'connect'; b.className=output||inputName()||role?'on':'';
@@ -513,15 +532,16 @@ export function initControl(host) {
     if (d.dec||d.inc) { unlockAudio(); state.mode=d.dec||d.inc; adjust(state.mode,d.dec?-1:1); store(); return update(); }
     if (d.do) return actions[d.do]?.();
     if (d.tab) return show(d.tab);
+    if (d.auto) { state.auto=d.auto==='1'; group.setChord(null); applyLevels(); store(); return update(); }
     if (d.pad) { unlockAudio(); choose(pads[d.pad]); if (!group.playing) setTimeout(()=>{chordStop?.();chordStop=null},900); return activity(); }
-    if (d.heard) { setCap('toneKeys',d.heard==='1'); $('ask').hidden=true; if (d.heard==='0') { host.setAppKeys(true); unlockAudio(); note('ใช้เสียงจากแอปแล้ว · หมุนเสียงที่ตัวเปียโนลงเป็น 0','ok'); } return update(); }
+    if (d.heard) { setCap('toneKeys',d.heard==='1'); $('ask').hidden=true; if (d.heard==='1') host.setAppKeys(false); if (d.heard==='0') { host.setAppKeys(true); unlockAudio(); note('ใช้เสียงจากแอปแล้ว · หมุนเสียงที่ตัวเปียโนลงเป็น 0','ok'); } return update(); }
     if (d.type) { filter={...filter,type:d.type,cat:'',mine:false}; if (d.type!=='tone') target='tone'; shown=pageSize; moreId=null; return drawLib(); }
     if ('mine' in d) { filter.mine=!filter.mine; shown=pageSize; return drawLib(); }
     if (d.item) return use(at(d.item));
     if (d.more) { if (capture?.label!==d.more) stopCapture(false); moreId=moreId===d.more?null:d.more; return drawLib(); }
     if (d.learn) return startCapture('item',d.learn,60);
     if (d.panel) return startCapture('button',d.panel,8);
-    if (d.keys) { unlockAudio(); host.setAppKeys(d.keys==='app'); return drawLink(); }
+    if (d.keys) { unlockAudio(); write('gp:piano-keys-chosen:1',{on:true}); host.setAppKeys(d.keys==='app'); return drawLink(); }
     if (d.test) return runTest(d.test);
     if (d.yes) return answer(d.yes,true);
     if (d.no) return answer(d.no,false);

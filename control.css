@@ -90,3 +90,6 @@
 .no-light :is(#p-keys,#p-map) .wanted::after{display:none!important}
 @media(max-width:360px){#pc>header h2{font-size:16px}#pc-keys b{font-size:12px}#pc nav button{padding:0 7px;font-size:13px}}
 @media(min-width:561px){#pc-keys button{min-height:60px}}
+
+#pc-pads [data-auto]{grid-column:span 4;min-height:40px;font-size:14px;background:#3b332c}
+#pc-pads [data-auto][aria-pressed=true]{background:#8fd0ff;color:#10273a}
