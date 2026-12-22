@@ -1,3 +1,4 @@
+import { pianoLink } from './piano-link.js';
 import { pieces, forHand, phrases, timeGrid } from './piano-course.js';
 import { initStudio } from './piano-studio.js';
 import { unlockAudio, getCtx, mic, practiceClick } from './audio.js';
@@ -82,10 +83,9 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   let lesson = lessons[0], run = new Practice(lesson.steps), active = false;
   let lastActivity = -Infinity, loadTicket = 0, library = [];
   let demo = null, unsub = null, askingMic = false, micTimer, micTicket = 0;
-  const supported = !!navigator.requestMIDIAccess && window.isSecureContext;
-  const standby = supported ? 'แตะคีย์บนจอ หรือเชื่อมเปียโนผ่าน USB MIDI' : 'เบราว์เซอร์นี้ใช้ Web MIDI ไม่ได้ ลองใช้ไมค์หรือแตะคีย์บนจอ';
-  el('source').textContent = standby;
-  el('midi').disabled = !supported;
+  const supported = () => typeof navigator.requestMIDIAccess==='function' && window.isSecureContext;
+  const standby = () => supported() ? 'แตะคีย์บนจอ หรือเชื่อมเปียโนผ่าน USB MIDI' : 'กด “เชื่อม MIDI” เพื่อรับจากคอม หรือใช้ไมค์ฝึกโน้ตเดี่ยว';
+  el('source').textContent = standby();
   const group = (name, items) => {
     const g = document.createElement('optgroup');
     g.label = name;
@@ -346,13 +346,15 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   const controls = () => {
     const busy = !!demo || !!phase;
     speed.disabled = busy;
-    el('timed').disabled = !!demo || !!unsub || askingMic;
+    el('timed').disabled = !!demo || !!unsub || askingMic || link.sending;
     el('timed').textContent = phase ? '■ หยุด' : 'จับจังหวะ';
     el('timed').setAttribute('aria-pressed',String(!!phase));
     el('loop').setAttribute('aria-pressed',String(repeat));
-    el('demo').disabled = !!unsub || askingMic || !!phase;
-    el('mic').disabled = poly() || busy;
-    el('midi').disabled = !supported || !!phase;
+    el('demo').disabled = !!unsub || askingMic || !!phase || link.sending;
+    el('mic').disabled = poly() || busy || link.sending || link.receiving;
+    el('midi').disabled = !!phase;
+    el('send').disabled = busy || !input;
+    el('monitor').parentElement.hidden=link.sending;
     el('session').hidden = free();
   };
   function cancelRepeat() {
@@ -546,7 +548,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     speed.oninput();
     setupParts(previous.section);
   }
-  el('home').onclick=()=>{suspend();studio.show()};
+  el('home').onclick=()=>{suspend(link.receiving);studio.show()};
   el('timed').onclick=()=>phase ? reset() : startClock();
   el('loop').onclick=()=>{
     repeat=!repeat;
@@ -609,7 +611,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     askingMic = false;
     el('mic').textContent = 'ใช้ไมค์';
     el('mic').setAttribute('aria-pressed','false');
-    if (!access) status(standby);
+    if (!access && !link.receiving) status(standby());
     clearKeys();
     render();
   }
@@ -643,11 +645,58 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     initialHint();
     render();
   };
-  function receive(event) {
-    if (!active || document.hidden || !inRoom() || demo || event.currentTarget !== input) return;
-    const msg = midiEvent(event.data);
+  let heardMidi=false;
+  const link=pianoLink({
+    prepare() {stopMic();unlockAudio();clearKeys()},
+    ready(role) {
+      clearKeys();
+      heardMidi=false;
+      if (role==='send') {
+        el('send').textContent='หยุดส่ง';
+        status('จับคู่แล้ว · กดเปียโนเพื่อส่งโน้ตไปมือถือ');
+      } else {
+        el('midi').querySelector('span').textContent='ตัด MIDI';
+        el('midi').setAttribute('aria-pressed','true');
+        el('hub-disconnect').hidden=false;
+        el('devices').hidden=false;
+        el('port').hidden=el('send').hidden=true;
+        status('จับคู่กับคอมแล้ว · ลองกด C4 บนเปียโน');
+      }
+      controls();
+    },
+    ended(reason) {
+      if (phase) reset();
+      clearKeys();
+      el('hub-disconnect').hidden=true;
+      el('send').textContent='ส่งไปมือถือ';
+      el('port').hidden=el('send').hidden=false;
+      if (!access) {
+        el('devices').hidden=true;
+        el('midi').querySelector('span').textContent='เชื่อม MIDI';
+        el('midi').setAttribute('aria-pressed','false');
+      }
+      heardMidi=false;
+      status(reason || (input?'หยุดส่งแล้ว · ใช้ MIDI บนเครื่องนี้':standby()));
+      controls();
+    },
+    receive(bytes) { if (active && inRoom() && !document.hidden && !demo) handleMidi(bytes) }
+  });
+  el('hub-disconnect').onclick=()=>link.close();
+  el('send').onclick=()=>{if(input)link.open(true)};
+  function handleMidi(data) {
+    const msg = midiEvent(data);
     if (!msg) return;
     const {channel, note, velocity} = msg, id = 'm'+channel+':'+note;
+    if (msg.type==='down' && !heardMidi) {
+      heardMidi=true;
+      const label=link.sending?'ส่งไปมือถือ':link.receiving?'รับจากคอม':(input?.name || 'MIDI');
+      status(label+' · รับโน้ตแรกแล้ว ✓ '+names([note]),true);
+    }
+    if (link.sending) {
+      link.send(data);
+      if (msg.type==='down') el('played').textContent='ส่ง '+names([note])+' ไปมือถือ';
+      return;
+    }
     if (msg.type === 'down') press(id,note,velocity,channel);
     if (msg.type === 'up') release(id);
     if (msg.type === 'clear') clearKeys();
@@ -664,10 +713,13 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   function detach() {
     if (input && phase) reset();
     if (input) {
-      input.onmidimessage = null;
-      input.close().catch(()=>{});
-      input = null;
+      link.close();
+      const previous=input;
+      input=null;
+      previous.onmidimessage=null;
+      try {previous.close?.()?.catch?.(()=>{})} catch {}
     }
+    heardMidi=false;
     clearKeys();
   }
   function choose(port) {
@@ -679,40 +731,52 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     }
     input = port;
     status('กำลังเปิด '+(port.name || 'MIDI')+'…');
-    port.open().then(()=>{
+    Promise.resolve().then(()=>port.open?.()).then(()=>{
       if (input !== port) return;
-      port.onmidimessage = receive;
-      status('เชื่อมแล้ว · '+(port.name || 'MIDI')+' · ลองกดโดกลาง C4',true);
+      // Some iOS Web MIDI hosts provide a plain event without currentTarget.
+      port.onmidimessage = e=>{
+        if (port===input && active && inRoom() && !document.hidden && !demo && e.data) handleMidi(e.data);
+      };
+      controls();
+      status('เปิดพอร์ตแล้ว · '+(port.name || 'MIDI')+' · ลองกดโดกลาง C4');
     }).catch(()=>{
       if (input !== port) return;
       input = null;
       status('เปิดพอร์ตไม่ได้ ปิดแอปที่ใช้ MIDI แล้วลองเชื่อมใหม่');
     });
   }
+  let ports=[];
   function refreshPorts() {
     if (!access) return;
-    const list = Array.from(access.inputs.values()).filter(p=>p.state!=='disconnected');
+    const all=access.inputs;
+    const list=ports=Array.from(all?.values?.() ?? Object.values(all || {})).filter(p=>p && p.state!=='disconnected');
     const selected = list.includes(input) ? input : list[0];
     el('devices').hidden = !list.length;
-    el('port').replaceChildren(...list.map((p,i)=>new Option(p.name || 'MIDI '+(i+1),p.id)));
-    if (selected) el('port').value = selected.id;
+    el('port').replaceChildren(...list.map((p,i)=>new Option(p.name || 'MIDI '+(i+1),p.id ?? i)));
+    if (selected) el('port').selectedIndex = list.indexOf(selected);
     choose(selected);
   }
-  el('port').onchange = () => choose(access.inputs.get(el('port').value));
+  el('port').onchange = () => choose(ports[el('port').selectedIndex]);
   el('monitor').onchange = () => { clearKeys(); if (el('monitor').checked) unlockAudio(); };
   function disconnect() {
     ++ticket;
+    link.close();
+    ports=[];
     if (access) access.onstatechange = null;
     access = null; waiting = false;
     detach();
     el('devices').hidden = true;
     el('midi').querySelector('span').textContent = 'เชื่อม MIDI';
     el('midi').setAttribute('aria-pressed','false');
-    status(standby);
+    status(standby());
   }
   el('midi').onclick = async () => {
     cancelRepeat();
-    if (access || waiting) return disconnect();
+    if (access || waiting || link.receiving) return disconnect();
+    if (!supported()) {
+      stopDemo();stopMic();
+      return link.open();
+    }
     stopDemo(); stopMic(); initialHint();
     unlockAudio();
     const request = ++ticket;
@@ -728,7 +792,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       label.textContent = 'ตัด MIDI';
       el('midi').setAttribute('aria-pressed','true');
       access.onstatechange = e => {
-        if (e.port.type==='input' && (e.port.state==='disconnected' || !input || ![...el('port').options].some(o=>o.value===e.port.id))) refreshPorts();
+        if (e?.port?.type!=='output') refreshPorts();
       };
       refreshPorts();
     } catch (err) {
@@ -737,12 +801,20 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       status(['NotAllowedError','SecurityError'].includes(err.name) ? 'ไม่ได้รับสิทธิ์ MIDI โปรดอนุญาตในการตั้งค่าเว็บไซต์แล้วลองใหม่' : 'เชื่อม MIDI ไม่สำเร็จ ลองเช็กอุปกรณ์หรือใช้ไมค์');
     }
   };
-  function suspend() {
+  // During pairing the user needs to switch to a private clipboard/chat app.
+  // A receiver can also browse the catalog between songs without re-pairing.
+  function suspend(preserve=false) {
     ++loadTicket; pending=false;
     if (phase) reset();
     stopClock(); cancelRepeat();
     picker.value = lesson.id;
-    stopDemo(); stopMic(); disconnect();
+    stopDemo(); stopMic();
+    if (preserve && (link.pairing || link.receiving)) {
+      if (link.receiving) {
+        heardMidi=false;
+        status('จับคู่กับคอมแล้ว · ลองกด C4 บนเปียโน');
+      }
+    } else disconnect();
     lastActivity = -Infinity;
     initialHint();
   }
@@ -750,7 +822,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   const resize = () => { if (active && inRoom()) { drawGuide(); follow(target()?.notes || []); range(); } };
   window.addEventListener('resize',resize);
   return {
-    setLibrary, suspend,
+    setLibrary, suspend:()=>suspend(true),
     enter() {
       if (active) return;
       active = true;

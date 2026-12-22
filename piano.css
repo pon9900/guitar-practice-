@@ -205,3 +205,19 @@
   #v-piano #p-source{grid-row:8}
   #v-piano #p-map,#v-piano #p-board #p-keys{height:45px}
 }
+
+#p-devices{flex-wrap:wrap}
+#p-port{min-width:120px;max-width:100%}
+#p-devices #p-send{min-height:38px;font-size:14px}
+#link-dialog{margin:auto;width:min(92vw,450px);max-height:86vh;background:#261f1c;color:#f7f0e6;border:1px solid #6a5342;border-radius:20px;padding:18px;overscroll-behavior:contain;line-height:1.55}
+#link-dialog::backdrop{background:#0b0806ba}
+#link-dialog header{display:flex;justify-content:space-between;align-items:center}
+#link-dialog h2{font-size:21px;margin:0}
+#link-dialog section{padding:14px;margin-top:12px;border:1px solid #594539;background:#322822;border-radius:14px}
+#link-dialog section:first-of-type{background:#183a35;border-color:#336058}
+#link-dialog p,#link-dialog small{display:block;color:#e4d3c4;margin:8px 0;font-size:14px}
+#link-dialog a,#link-dialog #link-message{color:#ffd387}
+#link-dialog input,#link-dialog textarea{display:block;border-radius:9px;width:100%;padding:8px;font-size:16px;background:#191412;border:1px solid #725d4e;color:#f8ebd7;margin:8px 0;resize:none}
+#link-dialog label{display:block;margin-top:14px}
+#link-dialog :is(section,#link-pair) .btn{width:100%}
+@media(max-width:355px){#v-piano #p-midi svg{display:none}}

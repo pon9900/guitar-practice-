@@ -329,6 +329,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
   <section class="view" id="v-piano" aria-label="ฝึกเปียโน">
     <div id="p-hub">
       <header class="ps-top"><h1>ห้องซ้อมเปียโน</h1><button class="btn" data-start="free">เล่นอิสระ ›</button></header>
+      <button id="p-hub-disconnect" class="btn" hidden>รับ MIDI จากคอมอยู่ · แตะเพื่อตัดการเชื่อมต่อ</button>
       <nav aria-label="หน้าฝึกเปียโน">
         <button data-page="learn">บทเรียน</button>
         <button data-page="songs">คลังเพลง</button>
@@ -362,7 +363,41 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
       <div class="p-row" id="p-devices" hidden>
         <select id="p-port" aria-label="อุปกรณ์ MIDI"></select>
         <label><input type="checkbox" id="p-monitor"> เสียงจากเว็บ</label>
+        <button class="btn" id="p-send">ส่งไปมือถือ</button>
       </div>
+      <dialog id="link-dialog" aria-labelledby="link-title">
+        <header><h2 id="link-title">เชื่อมเปียโน</h2><button id="link-cancel" class="btn">ปิด</button></header>
+        <div id="link-help">
+          <p>เบราว์เซอร์นี้รับ MIDI จากเปียโนโดยตรงไม่ได้ เลือกวิธีที่สะดวกได้เลย</p>
+          <section>
+            <strong>ใช้ Chrome บน iPhone</strong>
+            <p>ต่อเปียโนกับคอมผ่าน USB MIDI แล้วเปิดห้องซ้อมบนคอมกับมือถือใน Wi-Fi เดียวกัน เลือกบทฝึกบนมือถือ ส่วนคอมให้เลือกเล่นอิสระ</p>
+            <button id="link-join" class="btn pri">รับจากคอม</button>
+          </section>
+          <section>
+            <strong>มีแค่ iPhone</strong>
+            <p>ถ้าเปียโนส่ง USB MIDI หรือ Bluetooth MIDI ได้ ลองเปิดเว็บนี้ใน <a href="https://apps.apple.com/th/app/web-midi-connect/id6792132026" target="_blank" rel="noopener noreferrer">Web MIDI Connect</a> เลือกพอร์ตเปียโนในแอป แล้วกด “เชื่อม MIDI” ในบทฝึก</p>
+            <input id="link-url" readonly aria-label="ลิงก์ห้องซ้อม">
+            <button id="link-copy-url" class="btn">คัดลอกลิงก์ห้องซ้อม</button>
+          </section>
+          <p>หากฝึกทีละเสียง ให้ปิดหน้านี้แล้วกด “ใช้ไมค์” ในบทฝึกโน้ตเดี่ยวได้เลย</p>
+        </div>
+        <div id="link-pair" hidden>
+          <p>ใช้ Wi-Fi เดียวกันทั้งสองเครื่อง ส่งรหัสยาวผ่านแชตส่วนตัวของตัวเองเท่านั้น รหัสมีข้อมูลเครือข่ายและใช้จับคู่ได้ภายใน 5 นาที</p>
+          <div id="link-out" hidden>
+            <label id="link-instruction" for="link-code"></label>
+            <textarea id="link-code" rows="2" readonly></textarea>
+            <button class="btn" id="link-copy">คัดลอกรหัส</button>
+          </div>
+          <div id="link-in" hidden>
+            <label id="link-prompt" for="link-remote"></label>
+            <textarea id="link-remote" rows="2" maxlength="24000" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="วางรหัสจากอีกเครื่อง"></textarea>
+            <button class="btn pri" id="link-submit"></button>
+          </div>
+          <small>หลังจับคู่ ให้เปิดเว็บค้างทั้งสองเครื่อง คอมส่งเฉพาะการกดคีย์และเพดัล</small>
+        </div>
+        <p id="link-message" role="status"></p>
+      </dialog>
       <div class="p-row p-controls">
         <select id="p-lesson" aria-label="เลือกบทฝึกหรือเพลง"></select>
         <button class="btn" id="p-reset">↺ เริ่มใหม่</button>
