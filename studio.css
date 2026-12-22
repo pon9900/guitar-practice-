@@ -126,3 +126,7 @@
 @media(max-height:375px) and (orientation:landscape){
   #v-piano #p-source{grid-row:9}
 }
+
+.ps-add{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0}
+.ps-add small{color:var(--mute);overflow-wrap:anywhere}
+.ps-drop{min-height:44px;padding:0 10px;font-size:14px;color:#ffb09c;white-space:nowrap}

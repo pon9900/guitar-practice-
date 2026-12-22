@@ -1,11 +1,11 @@
 // The 888-SG front panel, working inside the app: same keys, same ranges and
 // same menu as the manual. Standard MIDI is also sent when a piano is attached.
-import { hex, decode, isNoise, volumeMessage, identityRequest, toneMessages, selection, learnable, preferredOutput, midiFile, readMidiFile } from './midi-protocol.js?v=20';
-import { loadCatalogue, search, categories, panelSteps, panelButtons, programOf, demos } from './piano-db.js?v=20';
-import { band, arrangement, chord, readChord, voicing } from './piano-rhythm.js?v=20';
-import { play, load, loaded, setLevel } from './piano-voice.js?v=20';
-import { practiceClick, wav, audioReport } from './audio.js?v=20';
-import { inputRank } from './midi-inputs.js?v=20';
+import { hex, decode, isNoise, volumeMessage, identityRequest, toneMessages, selection, learnable, preferredOutput, midiFile } from './midi-protocol.js?v=21';
+import { loadCatalogue, search, categories, panelSteps, panelButtons, programOf, demos } from './piano-db.js?v=21';
+import { band, arrangement, chord, readChord, voicing } from './piano-rhythm.js?v=21';
+import { play, load, loaded, setLevel } from './piano-voice.js?v=21';
+import { practiceClick, wav, audioReport } from './audio.js?v=21';
+import { inputRank } from './midi-inputs.js?v=21';
 
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read = (key,fallback) => { try { const v=JSON.parse(localStorage.getItem(key)); return v && typeof v==='object' && Array.isArray(v)===Array.isArray(fallback) ? v : fallback; } catch { return fallback; } };
@@ -435,15 +435,11 @@ export function initControl(host) {
     if (group.playing) startRhythm(); store(); update();
   }
   function drawRec() {
-    $('rec').innerHTML='<button class="btn" data-do="import">+ นำเข้าไฟล์ .mid ของตัวเอง</button><input type="file" id="pc-mid" accept=".mid,.midi,audio/midi" hidden><p>ไฟล์เก็บในเครื่องนี้เท่านั้น ไม่ขึ้นเว็บ</p>'+(takes.map(t=>`<div class="pc-item"><button data-play="${t.id}"><b>${playing?.id===t.id?'■':'▶'}</b><span>${esc(t.name)}<small>${noteCount(t.events)} โน้ต · ${Math.round(t.length/1000)} วินาที${t.setup?' · T'+pad3(int(t.setup.tone,0,999,0)):''}</small></span></button><button data-export="${t.id}">.mid</button><button data-drop="${t.id}" aria-label="ลบ ${esc(t.name)}">✕</button></div>`).join('')||'<p>กด RECORD ที่แผงเครื่อง แล้วเล่นได้เลย เทคที่อัดจะอยู่ตรงนี้</p>');
+    $('rec').innerHTML='<button class="btn" data-do="import">+ นำเข้าไฟล์ .mid ของตัวเอง</button><input type="file" id="pc-mid" accept=".mid,.midi,audio/midi,audio/x-midi,audio/*" multiple hidden><p>ไฟล์เก็บในเครื่องนี้เท่านั้น ไม่ขึ้นเว็บ</p>'+(takes.map(t=>`<div class="pc-item"><button data-play="${t.id}"><b>${playing?.id===t.id?'■':'▶'}</b><span>${esc(t.name)}<small>${noteCount(t.events)} โน้ต · ${Math.round(t.length/1000)} วินาที${t.setup?' · T'+pad3(int(t.setup.tone,0,999,0)):''}</small></span></button><button data-export="${t.id}">.mid</button><button data-drop="${t.id}" aria-label="ลบ ${esc(t.name)}">✕</button></div>`).join('')||'<p>กด RECORD ที่แผงเครื่อง แล้วเล่นได้เลย เทคที่อัดจะอยู่ตรงนี้</p>');
   }
-  async function importMidi(f) {
-    try {
-      if (f.size>2e6) throw Error('size');
-      const events=readMidiFile(new Uint8Array(await f.arrayBuffer())); if (!noteCount(events)) throw Error('empty');
-      takes=[{id:Date.now(),name:f.name.replace(/\.midi?$/i,'').slice(0,60),length:events.at(-1).t+300,events,setup:{...defaults}},...takes].slice(0,20);
-      const ok=write('gp:piano-takes:1',takes); note(ok?'นำเข้าแล้ว แตะเพื่อฟัง':'ฟังได้ตอนนี้ แต่พื้นที่เก็บเต็ม ปิดเว็บแล้วจะหาย ลองลบเทคเก่า',ok?'ok':'bad'); drawRec();
-    } catch { note('เปิดไฟล์นี้ไม่ได้ ต้องเป็นไฟล์ .mid ขนาดไม่เกิน 2 MB','bad'); }
+  async function importMidi(files) {
+    note('กำลังเพิ่ม '+files.length+' ไฟล์…'); const r=await host.importMidi(files);
+    note((r.added?'เพิ่มแล้ว '+r.added+' เพลง · ปิดแผง แล้วดูที่ คลังเพลง > นำเข้า':'')+(r.failed.length?' เปิดไม่ได้ '+r.failed.length+' ไฟล์':''),r.failed.length?'bad':'ok');
   }
   async function exportTake(t) {
     const file=new File([midiFile(t.events)],'piano-'+t.id+'.mid',{type:'audio/midi'});
@@ -564,7 +560,7 @@ export function initControl(host) {
   dialog.onchange = e => {
     const k=e.target.dataset.change;
     if (e.target.id==='pc-file') { const list=[...e.target.files]; e.target.value=''; if (list.length) { tune.list=list; openTune(0); activity(); } }
-    if (e.target.id==='pc-mid') { const f=e.target.files[0]; e.target.value=''; if (f) importMidi(f); }
+    if (e.target.id==='pc-mid') { const files=[...e.target.files]; e.target.value=''; if (files.length) importMidi(files); }
     if (k==='output') { quiet(); const p=outputs[Number(e.target.value)]; wanted=e.target.value===''?{id:'-',name:'\u0000'}:{id:p.id,name:p.name}; write('gp:piano-output:1',wanted); refresh(); }
     if (k==='cat') { filter.cat=e.target.value; shown=pageSize; drawLib(); }
     if (k==='speaker') { viaPiano=e.target.checked; write('gp:piano-speaker:1',{on:viaPiano}); }

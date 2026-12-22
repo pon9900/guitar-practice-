@@ -152,3 +152,57 @@
 - เสียง 128 เครื่องดนตรีใน `sounds/`: FluidR3_GM โดย Frank Wen ผ่าน [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) สัญญาอนุญาต [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/us/) ปรับระดับเสียง ตัดช่วงเงียบ และบีบอัดใหม่ด้วย `tools/build-sounds.py`
 - ชุดกลอง: GeneralUser GS โดย S. Christian Collins (GeneralUser GS License v2.0)
 - เพลงใน `data/demo/`: แปลงจาก [Mutopia Project](https://www.mutopiaproject.org/) (CC0 หรือ CC BY-SA 4.0 ตามแต่ละเพลง) และ [MuseTrainer library](https://github.com/musetrainer/library) ที่ระบุเป็นสาธารณสมบัติ แต่ละไฟล์ระบุแหล่งไว้ใน `source` ไฟล์ที่มาจากต้นฉบับ CC BY-SA (S017, S023, S027, S028) เผยแพร่ต่อด้วยสัญญาเดียวกัน
+
+## เพลงเปียโน
+
+โน้ตเปียโนเต็มเพลงมาจาก [Mutopia Project](https://www.mutopiaproject.org) แปลงเป็น MIDI ด้วย LilyPond แล้วแปลงเป็นรูปแบบของแอป ไฟล์ที่ได้จากต้นฉบับ CC BY-SA ใช้สัญญาอนุญาตเดียวกัน
+
+| เพลง | ผู้แต่ง | ผู้ทำโน้ต | สัญญาอนุญาต |
+|---|---|---|---|
+| Amazing Grace | เพลงสวดอเมริกัน | Steve Dunlop | CC0 1.0 |
+| Arabesque No.1 | C. Debussy | Keith OHara | CC0 1.0 |
+| Minuet จากสมุดของ Anna Magdalena | J. S. Bach | Allen Garvin | CC0 1.0 |
+| The Blue Danube | J. Strauss II | Nikos Kouremenos | CC-BY-SA-4.0 |
+| Brahms' Lullaby | J. Brahms | Diego Guillen | CC0 1.0 |
+| Waltz Op.39 No.15 | J. Brahms | Brian D. Rude | CC0 1.0 |
+| Clair de lune | C. Debussy | Keith OHara | CC0 1.0 |
+| The Death of Åse | E. Grieg | Deborah Lowrey | CC0 1.0 |
+| Elite Syncopations | S. Joplin | Benjamin Bloomfield | CC0 1.0 |
+| Fairest Lord Jesus | เพลงพื้นบ้านไซลีเชีย | Steve Dunlop | CC0 1.0 |
+| Fantaisie-Impromptu | F. Chopin | Guy D. Lederfein | CC0 1.0 |
+| Für Elise | L. van Beethoven | Stelios Samelis | CC0 1.0 |
+| Gnossienne No.1 | E. Satie | Knute Snortum | CC-BY-SA-4.0 |
+| Gnossienne No.3 | E. Satie | Frédéric Duperray | CC-BY-SA-4.0 |
+| Good King Wenceslas | เพลงคริสต์มาส | James Kilfiger | CC0 1.0 |
+| Greensleeves | เพลงพื้นบ้านอังกฤษ | Steve Dunlop | CC0 1.0 |
+| Gymnopédie No.1 | E. Satie | Evin Robertson | CC0 1.0 |
+| Gymnopédie No.2 | E. Satie | Evin Robertson | CC0 1.0 |
+| Gymnopédie No.3 | E. Satie | Evin Robertson | CC0 1.0 |
+| Lo, How a Rose | M. Praetorius | Steve Dunlop | CC0 1.0 |
+| Maple Leaf Rag | S. Joplin | Chris Sawer | CC0 1.0 |
+| March of the Wooden Soldiers | P. I. Tchaikovsky | Anonymous | CC0 1.0 |
+| Minuet in G · G minor | C. Petzold / J. S. Bach | Moulun Stephane | CC0 1.0 |
+| Minute Waltz Op.64 No.1 | F. Chopin | Magnus Lewis-Smith | CC0 1.0 |
+| Moonlight Sonata · ท่อน 1 | L. van Beethoven | Stewart Holmes | CC-BY-SA-4.0 |
+| Minuet in F K.2 | W. A. Mozart | Nicolas Morant | CC0 1.0 |
+| Neapolitan Dance | P. I. Tchaikovsky | Laurence Sardain | CC0 1.0 |
+| Nocturne in E minor Op.72 No.1 | F. Chopin | Benjamin D. Esham | CC-BY-SA-4.0 |
+| Ode to Joy | L. van Beethoven | Peter Chubb | CC0 1.0 |
+| Old French Song | P. I. Tchaikovsky | David McNamara | CC0 1.0 |
+| Pathétique Sonata · ท่อน 2 | L. van Beethoven | Chris Sawer | CC0 1.0 |
+| Prelude in A Op.28 No.7 | F. Chopin | Magnus Lewis-Smith | CC0 1.0 |
+| Prelude in C minor Op.28 No.20 | F. Chopin | Magnus Lewis-Smith | CC0 1.0 |
+| Prelude in E minor Op.28 No.4 | F. Chopin | Magnus Lewis-Smith | CC0 1.0 |
+| Raindrop Prelude Op.28 No.15 | F. Chopin | Magnus Lewis-Smith | CC0 1.0 |
+| Sonata facile K.545 · ท่อน 1 | W. A. Mozart | Alejandro Sierra | CC-BY-SA-4.0 |
+| Sonata K.331 · ธีม | W. A. Mozart | Stelios Samelis | CC0 1.0 |
+| The Entertainer | S. Joplin | Chris Sawer | CC0 1.0 |
+| The First Noel | เพลงคริสต์มาสอังกฤษ | Steve Dunlop | CC0 1.0 |
+| The Happy Farmer | R. Schumann | Philippe Hézaine | CC-BY-SA-4.0 |
+| This Is My Father's World | F. L. Sheppard | Steve Dunlop | CC0 1.0 |
+| Toccata and Fugue in D minor | J. S. Bach | Anonymous | CC0 1.0 |
+| Träumerei | R. Schumann | Ying-Chun Liu | CC0 1.0 |
+| Turkish March (Rondo alla Turca) | W. A. Mozart | Rune Zedeler and Chris Sawer | CC0 1.0 |
+| Washington Post March | J. P. Sousa | Renato Biolcati Rinaldi | CC-BY-SA-4.0 |
+
+เพลงติดหูฉบับเล่นง่ายเป็นทำนองที่หมดลิขสิทธิ์แล้ว เรียบเรียงสำหรับแอปนี้: Happy Birthday, Silent Night, We Wish You a Merry Christmas, Joy to the World, Deck the Halls, Auld Lang Syne, When the Saints Go Marching In, Oh! Susanna, Scarborough Fair, La Cucaracha, Yankee Doodle, Old MacDonald, My Bonnie · ท่อนแรก, Can-can, Swan Lake · ธีมหลัก, O Christmas Tree, Hark! The Herald Angels Sing, O Come, All Ye Faithful, Aura Lee, Long, Long Ago, Oh My Darling, Clementine, This Old Man, Away in a Manger, Au clair de la lune, Lightly Row, Sakura Sakura, Arirang, Jasmine Flower (Mo Li Hua)

@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ห้องซ้อม">
-<script src="js/boot.js?v=20"></script>
+<script src="js/boot.js?v=21"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -277,9 +277,9 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
 @media(min-width:650px){.chord-mode .live-practice{grid-template-columns:minmax(220px,.75fr) minmax(0,1.25fr);align-items:center}.chord-mode .chord-coach{grid-row:1/3}.chord-mode .live-tab-label{grid-column:2;align-self:end}.chord-mode .tabwrap{grid-column:2;height:240px;min-height:240px;align-self:start}}
 .tag.thai{background:#314a3d;color:#b5e7c9}
 </style>
-<link rel="stylesheet" href="piano.css?v=20">
-<link rel="stylesheet" href="control.css?v=20">
-<link rel="stylesheet" href="studio.css?v=20">
+<link rel="stylesheet" href="piano.css?v=21">
+<link rel="stylesheet" href="control.css?v=21">
+<link rel="stylesheet" href="studio.css?v=21">
 </head>
 <body>
 <div id="app">
@@ -343,6 +343,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
           <input type="search" id="p-search" aria-label="ค้นหาเพลง" placeholder="ค้นหาชื่อเพลงหรือผู้แต่ง">
           <select id="p-level" aria-label="ระดับ"><option value="0">ทุกระดับ</option><option value="1">เริ่มต้น</option><option value="2">กลาง</option><option value="3">ท้าทาย</option></select>
         </div>
+        <div class="ps-add"><button class="btn" id="p-add">+ เพิ่มไฟล์ .mid ของฉัน</button><input type="file" id="p-files" accept=".mid,.midi,audio/midi,audio/x-midi,audio/*" multiple hidden><small id="p-added" role="status"></small></div>
         <div id="p-filters"></div>
         <div class="ps-head"><h2>เพลงสำหรับฝึก</h2><small id="p-count"></small></div>
         <div id="p-list"></div>
@@ -594,6 +595,6 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
 <div class="sheet" id="sheet"><div class="box" id="sheet-box"></div></div>
 <div class="toast" id="toast"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
-<script type="module" src="js/app.js?v=20"></script>
+<script type="module" src="js/app.js?v=21"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Sampled General MIDI instruments (FluidR3 GM, CC BY 3.0) and a drum kit.
 // Each instrument is one small file, fetched the first time it is used.
-import { getCtx } from './audio.js?v=20';
+import { getCtx } from './audio.js?v=21';
 
 const banks = new Map(), order = [], keep = 8;
 let bus = null, busCtx = null, level = 1;

@@ -1,11 +1,12 @@
 // Guitar and piano practice room
-import { initPiano } from './piano.js?v=20';
-import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js?v=20';
-import { getCtx, unlockAudio, pluck, click, practiceClick, restoreDuplexAudio, mic, releaseSession, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js?v=20';
-import * as PR from './progress.js?v=20';
-import { makeBeatClock, drainBeatClock } from './beat-clock.js?v=20';
-import { chordModel, chordIndex, chordDisplayBeat } from './chord-coach.js?v=20';
-import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js?v=20';
+import { initPiano } from './piano.js?v=21';
+import { midiSong, levelOf } from './piano-midi.js?v=21';
+import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js?v=21';
+import { getCtx, unlockAudio, pluck, click, practiceClick, restoreDuplexAudio, mic, releaseSession, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js?v=21';
+import * as PR from './progress.js?v=21';
+import { makeBeatClock, drainBeatClock } from './beat-clock.js?v=21';
+import { chordModel, chordIndex, chordDisplayBeat } from './chord-coach.js?v=21';
+import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js?v=21';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -108,7 +109,7 @@ function setSw(el, on) { el.classList.toggle('on', !!on); }
 
 // ---------- navigation ----------
 let view = 'songs', songRequest = 0;
-const piano = initPiano({ beginMic, cancelMicStart, keepAwake });
+const piano = initPiano({ beginMic, cancelMicStart, keepAwake, importMidi: (files) => importMidi(files), removeMidi: (id) => removeMidi(id) });
 let instrument = 'guitar';
 function selectInstrument(name) {
   instrument = name;
@@ -152,6 +153,7 @@ let builtin = [];
 const LIB = { level: 0, q: '' };
 async function loadLibrary() {
   try { builtin = await (await fetch('songs/index.json')).json(); } catch (e) { builtin = []; }
+  try { pianoSongs = await (await fetch('data/piano-songs.json?v=21')).json(); } catch (e) { pianoSongs = []; }
   await renderLibrary();
 }
 const EXK = { x: 'พื้นฐาน', scale: 'สเกล', penta: 'เพนทาโทนิก', chord: 'คอร์ด', arp: 'นิ้วขวา/ซ้าย' };
@@ -170,13 +172,14 @@ function songCard(e, del, i = 0) {
 }
 let entries = {};
 let userEntries = [];
+let pianoSongs = [];
 const LIBX = { cat: '' };
 async function renderLibrary() {
   let mine = [];
   try { mine = await DB.all(); } catch (e) { mine = []; }
   mine.sort((a, b) => b.added - a.added);
   entries = {};
-  userEntries = mine.map((r) => ({ key: 'u:' + r.id, id: r.id, title: r.title, composer: r.composer || r.file || '', part: r.part, load: async () => r.xml, user: true }));
+  userEntries = mine.filter((r) => r.xml).map((r) => ({ key: 'u:' + r.id, id: r.id, title: r.title, composer: r.composer || r.file || '', part: r.part, load: async () => r.xml, user: true }));
   const all = builtin.map((s) => ({ key: 'b:' + s.file, title: s.title, composer: s.composer, level: s.level, kind: s.kind, category: s.category, tuning: s.tuning, year: s.year, y: s.y, era: s.era, desc: s.desc, json: /\.json$/.test(s.file), load: async () => { const r = await fetch('songs/' + s.file); if (!r.ok) throw new Error('load'); return /\.json$/.test(s.file) ? r.json() : r.text(); } }));
   [...userEntries, ...all].forEach((e) => { entries[e.key] = e; });
   $('#mine').innerHTML = userEntries.length ? `<p class="hint" style="margin:10px 2px 8px">เพลงที่นำเข้า</p>` + userEntries.map((e, i) => songCard(e, true, i)).join('') : '';
@@ -187,7 +190,9 @@ async function renderLibrary() {
     const s = parseScore(raw, e.user && e.part != null ? { part: e.part } : {});
     return { title: s.title || e.title, composer: s.composer || e.composer, bpm: s.bpm, beats: s.beats, beatType: s.beatType, measures: s.measures.map(m => [m.t, m.len]), notes: s.notes.flatMap(n => [n.t, n.dur, n.midi]) };
   } });
-  piano.setLibrary([...all.filter(e => ['m', 's', 'h', 'g'].includes(e.kind) || /^b:0[34]-/.test(e.key)), ...userEntries].map(pianoSong));
+  piano.setLibrary([...all.filter(e => ['m', 's', 'h', 'g'].includes(e.kind) || /^b:0[34]-/.test(e.key)), ...userEntries].map(pianoSong).concat(
+    pianoSongs.map((s) => ({ ...s, key: 'p:' + s.file, load: async () => { const r = await fetch('data/piano/' + s.file); if (!r.ok) throw new Error('song ' + r.status); return r.json(); } })),
+    mine.filter((r) => r.song).map((r) => ({ key: 'u:' + r.id, title: r.title, composer: 'ไฟล์ MIDI ของฉัน', level: r.level, user: true, midi: r.id, load: async () => r.song }))));
   const be = all.filter((e) => !isEx(e));
   const counts = [0, 0, 0, 0, 0, 0]; be.forEach((e) => { if (e.kind !== 'h') counts[e.level] = (counts[e.level] || 0) + 1; });
   const nSad = be.filter((e) => e.kind === 's').length, nHist = be.filter((e) => e.kind === 'h').length;
@@ -312,6 +317,24 @@ function pickPart(parts, def) {
     b.querySelector('.btn').onclick = () => { closeSheet(); res(null); };
   });
 }
+// MIDI files become piano practice songs. They stay in this browser only.
+async function importMidi(files) {
+  const ids = new Set(), failed = [];
+  for (const f of files) {
+    try {
+      if (f.size > 2e6) throw new Error('size');
+      const title = f.name.replace(/\.midi?$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 80) || 'MIDI';
+      const song = midiSong(new Uint8Array(await f.arrayBuffer()), title);
+      let h = 7; for (const x of song.notes) h = (Math.imul(h, 31) + Math.round(x * 1000)) | 0;
+      const id = 'm' + (h >>> 0).toString(36) + song.notes.length.toString(36); // the same file twice is one song
+      await DB.put({ id, title, song, level: levelOf(song), added: Date.now() + ids.size, file: f.name });
+      ids.add(id);
+    } catch (e) { failed.push(f.name); }
+  }
+  if (ids.size) { await renderLibrary(); try { navigator.storage?.persist?.(); } catch (e) { /* optional */ } }
+  return { added: ids.size, failed };
+}
+async function removeMidi(id) { await DB.del(id); await renderLibrary(); }
 async function importFile(f) {
   try {
     const xml = await readScoreFile(f);

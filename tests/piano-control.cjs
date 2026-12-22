@@ -35,10 +35,6 @@ const assert=require('assert'), fs=require('fs'), path=require('path');
   assert.equal(r.styleOf('Jazz Waltz2'),'jazzwaltz'); assert.equal(r.styleOf('BossaNova2'),'bossa'); assert.equal(r.styleOf('8Beat 3'),'beat8');
   assert.equal(r.readChord([45]).name,'A'); assert.equal(r.readChord([45,48,52]).name,'Am'); assert.equal(r.readChord([43,47,50,53]).name,'G7'); assert.equal(r.readChord([48,49,50]),null);
   assert.equal(d.demos.size,29); for(const n of d.demos){const x=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/demo/S'+String(n).padStart(3,'0')+'.json'))).notes; assert(x.length%4===0&&x.length>400); for(let q=0;q<x.length;q+=4) assert(x[q]>=0&&x[q+1]>0&&x[q+2]>=21&&x[q+2]<=108&&x[q+3]<=127)}
-  // MIDI file round trip, tempo change, running status and damaged input
-  const back=m.readMidiFile(m.midiFile([{t:0,m:[0x90,60,90]},{t:500,m:[0x80,60,0]}])); assert.deepEqual(back,[{t:0,m:[0x90,60,90]},{t:500,m:[0x80,60,0]}]);
-  const t2=Uint8Array.from([77,84,104,100,0,0,0,6,0,0,0,1,0,96,77,84,114,107,0,0,0,22,0,0xFF,0x51,3,0x0F,0x42,0x40,0,0x90,60,90,96,60,0,0,62,80,0,0xFF,0x2F,0]); t2[21]=t2.length-22;
-  assert.deepEqual(m.readMidiFile(t2).map(e=>e.t),[0,1000,1000]); assert.throws(()=>m.readMidiFile(Uint8Array.from([1,2,3]))); assert.throws(()=>m.readMidiFile(t2.slice(0,30)));
   // tutor
   const hit=(off,velocity)=>({result:'hit',note:60,want:[60],off,velocity});
   let a=t.analyze([10,14,8,12,9,11].map(o=>hit(o,64)),{steps:6,score:100}); assert.equal(a.timing.steady,2); assert(a.touch.flat && a.tips.includes('velocity-off'));

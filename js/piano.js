@@ -1,13 +1,13 @@
-import { inputList, inputRank, preferredInput } from './midi-inputs.js?v=20';
-import { pianoLink } from './piano-link.js?v=20';
-import { pieces, forHand, phrases, timeGrid } from './piano-course.js?v=20';
-import { initStudio } from './piano-studio.js?v=20';
-import { unlockAudio, getCtx, mic, practiceClick } from './audio.js?v=20';
-import { noteName, midiToFreq } from './music.js?v=20';
-import * as progress from './progress.js?v=20';
-import { initControl } from './piano-control.js?v=20';
-import { analyze, keep, tipText } from './piano-tutor.js?v=20';
-import { lessons, Practice, melody, score, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js?v=20';
+import { inputList, inputRank, preferredInput } from './midi-inputs.js?v=21';
+import { pianoLink } from './piano-link.js?v=21';
+import { pieces, forHand, phrases, timeGrid } from './piano-course.js?v=21';
+import { initStudio } from './piano-studio.js?v=21';
+import { unlockAudio, getCtx, mic, practiceClick } from './audio.js?v=21';
+import { noteName, midiToFreq } from './music.js?v=21';
+import * as progress from './progress.js?v=21';
+import { initControl } from './piano-control.js?v=21';
+import { analyze, keep, tipText } from './piano-tutor.js?v=21';
+import { lessons, Practice, melody, score, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js?v=21';
 
 const names = notes => notes.map(n => noteName(n).replace('#','♯')).join(' · ');
 const describe = n => solfege[white(n) || white(n-1)] + (white(n) ? '' : '♯');
@@ -79,7 +79,7 @@ function guide(steps, index, width, chords) {
   return `<svg viewBox="0 ${-high} ${w} ${106+high+low}" width="${w}" aria-hidden="true">${parts.join('')}</svg>`;
 }
 
-export function initPiano({beginMic, cancelMicStart, keepAwake}) {
+export function initPiano({beginMic, cancelMicStart, keepAwake, importMidi, removeMidi}) {
   const el = id => document.getElementById('p-'+id);
   // An older saved page may lack newer parts. Add them instead of failing.
   const add = (id,tag,props,place) => { if (!el(id)) place(Object.assign(document.createElement(tag),{id:'p-'+id,...props})); };
@@ -106,6 +106,8 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     studio.setLibrary(entries);
     library = entries;
     while (picker.children.length > 2) picker.lastChild.remove();
+    group('เพลงติดหู · เล่นง่าย', entries.filter(e => e.kind==='e'));
+    group('เปียโนเต็มเพลง', entries.filter(e => e.kind==='p'));
     group('เพลงไทย', entries.filter(e => e.category === 'thai'));
     group('ทำนองคลาสสิก', entries.filter(e => e.kind==='m' && e.category !== 'thai'));
     group('เพลงซึ้ง', entries.filter(e => e.kind==='s'));
@@ -372,7 +374,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   let source = lesson, sections = [], phase = null, repeat = false, repeatTimer;
   let teach = 0, helped = false;
   let errors = [], attempts = [], turns = 0, pending = false, finishedTimed = false;
-  const studio = initStudio(openLesson);
+  const studio = initStudio(openLesson,{importMidi,removeMidi});
   const hand = el('hand'), part = el('section'), speed = el('speed');
   const sectionIndex = () => Number(part.value || -1);
   const timedKey = () => bestKey()+':timed';
@@ -782,6 +784,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     }
   }
   const control=initControl({
+    importMidi,
     access:()=>access, inputName:()=>input?.name || (input ? 'MIDI' : ''), getCtx, unlockAudio, sound, keepAwake,
     connect:()=>connect(false), reconnect:()=>{disconnect();connect(false)},
     linkState:()=>link.receiving ? 'receive' : link.sending ? 'send' : '',

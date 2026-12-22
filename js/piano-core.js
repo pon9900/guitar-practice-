@@ -42,21 +42,21 @@ export function melody(id, song) {
 // one step; lower notes go to the left hand and the rest to the right.
 export function score(id, song) {
   const { notes, bpm, source } = song, stride = song.stride || 3, all = [];
-  for (let i = 0; i < notes.length; i += stride) if (inRange(notes[i+2]) && notes[i+1] > 0) all.push({t:notes[i],d:notes[i+1],n:notes[i+2]});
+  for (let i = 0; i < notes.length; i += stride) if (inRange(notes[i+2]) && notes[i+1] > 0) all.push({t:notes[i],d:notes[i+1],n:notes[i+2],left:!!song.hands && notes[i+3]===1});
   all.sort((a,b)=>a.t-b.t||a.n-b.n);
   if (!all.length) throw Error('Empty song');
   const onsets = [];
   for (const x of all) {
     const last = onsets.at(-1);
-    if (last && x.t-last.t < 0.03) { if (!last.notes.includes(x.n)) last.notes.push(x.n); last.duration = Math.max(last.duration,x.d); }
-    else onsets.push({t:x.t,notes:[x.n],duration:x.d});
+    if (last && x.t-last.t < (song.gap || 0.03)) { if (!last.notes.includes(x.n)) { last.notes.push(x.n); if (x.left) last.lower.push(x.n); } last.duration = Math.max(last.duration,x.d); }
+    else onsets.push({t:x.t,notes:[x.n],lower:x.left?[x.n]:[],duration:x.d});
   }
   const sorted = all.map(x=>x.n).sort((a,b)=>a-b), chords = onsets.some(o=>o.notes.length>1);
   const split = Math.min(60,Math.max(50,sorted[Math.floor(sorted.length*0.4)]));
   const bars = song.measures || [], end = Math.max(...all.map(x=>x.t+x.d));
   onsets.forEach(o=>{
     o.notes.sort((a,b)=>a-b);
-    o.left = chords ? o.notes.filter((n,i)=>n<split && !(o.notes.length>1 && i===o.notes.length-1)) : [];
+    o.left = song.hands ? o.notes.filter(n=>o.lower.includes(n)) : chords ? o.notes.filter((n,i)=>n<split && !(o.notes.length>1 && i===o.notes.length-1)) : [];
     o.right = o.notes.filter(n=>!o.left.includes(n));
     if (bars.length) { const k = bars.findIndex(([t,len])=>o.t>=t-0.01 && o.t<t+len-0.01); o.bar = k<0 ? bars.length : k+1; }
   });

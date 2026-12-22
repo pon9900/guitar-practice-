@@ -1,7 +1,7 @@
-import { course, pieces } from './piano-course.js?v=20';
-import { lessons } from './piano-core.js?v=20';
-import * as progress from './progress.js?v=20';
-import { rounds, trend } from './piano-tutor.js?v=20';
+import { course, pieces } from './piano-course.js?v=21';
+import { lessons } from './piano-core.js?v=21';
+import * as progress from './progress.js?v=21';
+import { rounds, trend } from './piano-tutor.js?v=21';
 
 const $ = id => document.getElementById('p-'+id);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -22,9 +22,9 @@ const done = id => best(id) >= 80;
 const star = id => data.favorites.includes(id);
 const pad = n => String(n).padStart(2,'0');
 const favorite = id => `<button class="ps-star" data-star="${esc(id)}" aria-pressed="${star(id)}" aria-label="${star(id)?'เลิกบันทึก':'บันทึกเพลง'}">${star(id)?'♥':'♡'}</button>`;
-const types = ['ทั้งหมด','สองมือ','เพลงไทย','คลาสสิก','เพลงซึ้ง','ย้อนยุค','กีตาร์คลาสสิก','นำเข้า','ที่ชอบ'];
+const types = ['ทั้งหมด','เพลงติดหู','เปียโนเต็มเพลง','สองมือ','เพลงไทย','คลาสสิก','เพลงซึ้ง','ย้อนยุค','กีตาร์คลาสสิก','นำเข้า','ที่ชอบ'];
 
-export function initStudio(play) {
+export function initStudio(play,{importMidi,removeMidi}={}) {
   let entries = [], tab = 'learn', filter = 'ทั้งหมด';
   const sources = [...lessons,...pieces];
   const available = () => [...sources,...entries];
@@ -42,7 +42,7 @@ export function initStudio(play) {
         <span class="ps-name"><b>${esc(item.title)}</b><small>${esc(sub)}${!library?' · '+item.steps.length+' ขั้น':''}</small></span>
         ${score!=null?'<span class="ps-mark">'+(done(id)?'✓ ':'')+score+'%</span>':''}
         ${library?'':'<span class="ps-arrow">›</span>'}
-      </button>${library?favorite(id):''}</div>`;
+      </button>${library?favorite(id):''}${library&&item.midi?`<button class="ps-drop" data-drop="${esc(item.midi)}" aria-label="ลบ ${esc(item.title)}">ลบ</button>`:''}</div>`;
   }
   function learn() {
     const last = byId(data.last), suggested=byId(next()) || pieces[0];
@@ -76,7 +76,7 @@ export function initStudio(play) {
     const query=$('search').value.trim().toLocaleLowerCase(), level=Number($('level').value);
     const songs=[...pieces,...entries].filter(s=>
       (!level || s.level===level) && (s.title+' '+s.composer).toLocaleLowerCase().includes(query) &&
-      (filter==='ทั้งหมด'|| (filter==='สองมือ' && (s.steps || (s.kind && s.kind!=='m'))) || (filter==='เพลงซึ้ง' && s.kind==='s') || (filter==='ย้อนยุค' && s.kind==='h') ||
+      (filter==='ทั้งหมด'|| (filter==='สองมือ' && (s.steps || (s.kind && s.kind!=='m'))) || (filter==='เพลงติดหู' && s.kind==='e') || (filter==='เปียโนเต็มเพลง' && s.kind==='p') || (filter==='เพลงซึ้ง' && s.kind==='s') || (filter==='ย้อนยุค' && s.kind==='h') ||
        (filter==='กีตาร์คลาสสิก' && (s.kind==='g'||s.kind==='x')) || (filter==='นำเข้า' && s.user) || (filter==='เพลงไทย' && s.category==='thai') ||
        (filter==='คลาสสิก' && s.kind==='m' && s.category!=='thai') || (filter==='ที่ชอบ' && star(s.id))));
     $('filters').innerHTML=types.filter(t=>t!=='นำเข้า'||entries.some(e=>e.user)).map(t=>`<button data-filter="${t}" aria-pressed="${t===filter}">${t}</button>`).join('');
@@ -130,7 +130,19 @@ export function initStudio(play) {
       data.favorites=star(id)?data.favorites.filter(x=>x!==id):[...data.favorites,id];
       save(); catalog();
     }
+    if (btn.dataset.drop) {
+      if (btn.dataset.sure) removeMidi(btn.dataset.drop);
+      else { btn.dataset.sure='1'; btn.textContent='ลบเลย?'; setTimeout(()=>{btn.textContent='ลบ';delete btn.dataset.sure},3000); }
+    }
+    if (btn.id==='p-add') $('files').click();
     if (btn.hasAttribute('data-clear')) {filter='ทั้งหมด';$('search').value='';$('level').value='0';catalog()}
+  };
+  $('files').onchange=async e=>{
+    const files=[...e.target.files]; e.target.value=''; if (!files.length) return;
+    $('added').textContent='กำลังเพิ่ม '+files.length+' ไฟล์…';
+    const r=await importMidi(files);
+    if (r.added) { filter='นำเข้า'; $('search').value=''; $('level').value='0'; catalog(); }
+    $('added').textContent=(r.added?'เพิ่มแล้ว '+r.added+' เพลง · เก็บในเครื่องนี้เท่านั้น':'')+(r.failed.length?(r.added?' · ':'')+'เปิดไม่ได้: '+r.failed.slice(0,3).join(', ')+(r.failed.length>3?' และอีก '+(r.failed.length-3):''):'');
   };
   $('search').oninput=catalog;
   $('level').onchange=catalog;
