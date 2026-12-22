@@ -1,11 +1,11 @@
 // The 888-SG front panel, working inside the app: same keys, same ranges and
 // same menu as the manual. Standard MIDI is also sent when a piano is attached.
-import { hex, decode, isNoise, volumeMessage, identityRequest, toneMessages, selection, learnable, preferredOutput, midiFile, readMidiFile } from './midi-protocol.js?v=19';
-import { loadCatalogue, search, categories, panelSteps, panelButtons, programOf, demos } from './piano-db.js?v=19';
-import { band, arrangement, chord, readChord, voicing } from './piano-rhythm.js?v=19';
-import { play, load, loaded, setLevel } from './piano-voice.js?v=19';
-import { practiceClick } from './audio.js?v=19';
-import { inputRank } from './midi-inputs.js?v=19';
+import { hex, decode, isNoise, volumeMessage, identityRequest, toneMessages, selection, learnable, preferredOutput, midiFile, readMidiFile } from './midi-protocol.js?v=20';
+import { loadCatalogue, search, categories, panelSteps, panelButtons, programOf, demos } from './piano-db.js?v=20';
+import { band, arrangement, chord, readChord, voicing } from './piano-rhythm.js?v=20';
+import { play, load, loaded, setLevel } from './piano-voice.js?v=20';
+import { practiceClick, wav, audioReport } from './audio.js?v=20';
+import { inputRank } from './midi-inputs.js?v=20';
 
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read = (key,fallback) => { try { const v=JSON.parse(localStorage.getItem(key)); return v && typeof v==='object' && Array.isArray(v)===Array.isArray(fallback) ? v : fallback; } catch { return fallback; } };
@@ -460,7 +460,7 @@ export function initControl(host) {
   function drawLink() {
     const asking=busy.startsWith('ask:')?busy.slice(4):'', d=found[deviceName()]||{}, a=access();
     const page=$('link-tab');
-    page.innerHTML=`<div class="pc-box"><h3>เสียงเวลากดคีย์บนเปียโน</h3><div class="pc-chips"><button data-keys="piano" aria-pressed="${!host.appKeys()}">เสียงจากเปียโน</button><button data-keys="app" aria-pressed="${host.appKeys()}">เสียงจากแอป</button></div>
+    page.innerHTML=`<div class="pc-box"><h3>เช็กเสียงแอป</h3><p>กดทั้งสองปุ่ม แล้วดูว่าได้ยินปุ่มไหน</p><div class="pc-line"><button data-sound="1">เสียง 1</button><button data-sound="2">เสียง 2</button></div><small id="pc-heard"></small></div><div class="pc-box"><h3>เสียงเวลากดคีย์บนเปียโน</h3><div class="pc-chips"><button data-keys="piano" aria-pressed="${!host.appKeys()}">เสียงจากเปียโน</button><button data-keys="app" aria-pressed="${host.appKeys()}">เสียงจากแอป</button></div>
         <p>${host.appKeys()?'หมุนเสียงที่ตัวเปียโนลงเป็น 0 จะได้ยินเฉพาะเสียงที่เลือกในแอป':'ถ้าเลือกเสียงในแอปแล้วคีย์บนเปียโนไม่เปลี่ยนตาม ให้ใช้ “เสียงจากแอป”'}</p>
         <label class="pc-check"><input type="checkbox" data-change="speaker" ${viaPiano?'checked':''}> เล่นเดโม ตัวอย่าง และเทคที่อัดผ่านลำโพงเปียโน (ต้องต่อ MIDI)</label></div>
       <div class="pc-box"><h3>พอร์ตส่งไปเปียโน</h3>${a?`<select data-change="output" aria-label="พอร์ตขาออก"><option value="">ไม่ส่งคำสั่ง</option>${outputs.map((p,i)=>`<option value="${i}" ${p===output?'selected':''}>${esc(p.name||'Output '+(i+1))}</option>`).join('')}</select>${outputs.length?'':'<p>ระบบเห็นแค่ขาเข้า จึงสั่งเปียโนไม่ได้ แต่ทุกปุ่มในแผงยังทำงานด้วยเสียงจากแอป</p>'}`:'<button class="btn pri" data-do="connect">เชื่อม MIDI</button>'}</div>
@@ -475,7 +475,14 @@ export function initControl(host) {
     if (details) page.querySelector('details').open=true; page.querySelector('details').ontoggle=e=>{details=e.target.open};
     inputChecks(); drawLog();
   }
-  let details=false;
+  let details=false, chime=null;
+  async function soundCheck(which) {
+    unlockAudio(); const box=$('heard'), before=audioReport();
+    if (which==='1') { chime ||= new Audio(wav(0.9,t=>0.5*Math.sin(2*Math.PI*(t<0.3?523:t<0.6?659:784)*t)*Math.exp(-(t%0.3)*6))); chime.currentTime=0; try { await chime.play(); } catch (e) { box.textContent='เสียง 1 เปิดไม่ได้: '+e.name; return; } }
+    else { const c=getCtx(), t=c.currentTime+0.05; try { await load(0); } catch { box.textContent='โหลดเสียงเปียโนไม่ได้'; return; } [60,64,67].forEach((n,i)=>play(0,n,110,{when:Math.max(t,c.currentTime+0.05)+i*0.3,length:0.5})); }
+    await wait(700); const r=audioReport();
+    if ($('heard')) $('heard').textContent='เสียง '+which+' เล่นแล้ว · '+r.state+' · นาฬิกา'+(r.time>before.time||r.time>0.3?'เดิน':'ไม่เดิน')+' · '+r.rate+' Hz · VOL '+state.volume+(state.volume?'':' (ปิดเสียงอยู่ กด VOL +)')+' · '+r.session+(r.hold?' · hold':'');
+  }
   async function runTest(id) {
     if (busy || !output) return; busy=id; note(); drawLink();
     const go=async(n,ms,v=90)=>{ if (!await send([[0x90,n,v]])) throw 0; await wait(ms); await send([[0x80,n,0]]); await wait(250); }, plain=[[0xB0,0,0],[0xB0,32,0],[0xC0,0]];
@@ -532,6 +539,7 @@ export function initControl(host) {
     if (d.dec||d.inc) { unlockAudio(); state.mode=d.dec||d.inc; adjust(state.mode,d.dec?-1:1); store(); return update(); }
     if (d.do) return actions[d.do]?.();
     if (d.tab) return show(d.tab);
+    if (d.sound) return soundCheck(d.sound);
     if (d.auto) { state.auto=d.auto==='1'; group.setChord(null); applyLevels(); store(); return update(); }
     if (d.pad) { unlockAudio(); choose(pads[d.pad]); if (!group.playing) setTimeout(()=>{chordStop?.();chordStop=null},900); return activity(); }
     if (d.heard) { setCap('toneKeys',d.heard==='1'); $('ask').hidden=true; if (d.heard==='1') host.setAppKeys(false); if (d.heard==='0') { host.setAppKeys(true); unlockAudio(); note('ใช้เสียงจากแอปแล้ว · หมุนเสียงที่ตัวเปียโนลงเป็น 0','ok'); } return update(); }

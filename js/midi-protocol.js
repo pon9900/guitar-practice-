@@ -1,5 +1,5 @@
 // MIDI messages as people read them, plus the few commands this app may send.
-import { noteName } from './music.js?v=19';
+import { noteName } from './music.js?v=20';
 
 export const hex = bytes => Array.from(bytes, b => Number(b).toString(16).padStart(2,'0').toUpperCase()).join(' ');
 export const isNoise = bytes => bytes[0] === 0xF8 || bytes[0] === 0xFE;

@@ -1,5 +1,5 @@
 // audio.js — shared AudioContext, plucked-string synth, metronome click, microphone analysis
-import { midiToFreq } from './music.js?v=19';
+import { midiToFreq } from './music.js?v=20';
 
 let ctx = null, master = null;
 const cache = new Map();
@@ -50,8 +50,38 @@ export function heardNow() {
 // Call inside a tap handler. iOS only starts sound from a tap, and a context that was
 // suspended or "interrupted" (screen lock, phone call, another app, microphone use)
 // often never resumes, so we replace it with a fresh one created inside this tap.
+// A tiny WAV made here, so the media player needs no download.
+export function wav(seconds, wave = () => 0, sr = 22050) {
+  const n = Math.round(seconds * sr), v = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, wave(i / sr))) * 32767, true);
+  return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
+}
+// Silent mode mutes web audio on iPhones unless a media element is playing too.
+// Keep a silent one going while the app is open and the microphone is off.
+const phone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let quietLoop = null;
+function holdSession() {
+  if (!phone || micActive) return;
+  if (!quietLoop) { quietLoop = new Audio(wav(1)); quietLoop.loop = true; quietLoop.setAttribute('playsinline', ''); }
+  if (quietLoop.paused) quietLoop.play().catch(() => {});
+}
+export function releaseSession() { quietLoop?.pause(); }
+export const audioReport = () => ({ state: ctx?.state || 'none', time: ctx?.currentTime || 0, rate: ctx?.sampleRate || 0, session: navigator.audioSession?.type || '-', hold: !!quietLoop && !quietLoop.paused });
+
+// After a speaker change a phone can report "running" while its clock stands still.
+let lastTap = null;
+function stalled() {
+  const p = lastTap, wall = performance.now();
+  if (p && p.ctx === ctx && wall - p.wall < 1000) return false;
+  lastTap = ctx ? { ctx, wall, time: ctx.currentTime } : null;
+  return !!p && p.ctx === ctx && ctx.state === 'running' && ctx.currentTime - p.time < (wall - p.wall) / 1000 * 0.05;
+}
 export function unlockAudio() {
+  holdSession();
   if (!ctx || ctx.state === 'closed') build();
+  else if (!micActive && stalled()) { try { ctx.close(); } catch (e) { /* ignore */ } build(); }
   else if (ctx.state !== 'running' && !micActive) {
     try { ctx.close(); } catch (e) { /* ignore */ }
     build();
@@ -188,7 +218,7 @@ export class Mic {
     const c = getCtx(), generation = this.generation, source = this.src;
     this.recPending = true;
     try {
-      if (this.wlCtx !== c) { await c.audioWorklet.addModule('js/rec-worklet.js?v=19'); this.wlCtx = c; }
+      if (this.wlCtx !== c) { await c.audioWorklet.addModule('js/rec-worklet.js?v=20'); this.wlCtx = c; }
       if (!this.on || generation !== this.generation || source !== this.src) throw new Error('mic stopped');
     } finally { if (generation === this.generation) this.recPending = false; }
     const node = new AudioWorkletNode(c, 'gp-rec'), z = c.createGain(); z.gain.value = 0;
@@ -234,7 +264,7 @@ export class Mic {
         return true;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('เบราว์เซอร์นี้ใช้ไมค์ไม่ได้ (ต้องเปิดผ่าน https หรือเพิ่มลงหน้าจอโฮม)');
-      micActive = true;
+      micActive = true; releaseSession();
       setSession('play-and-record');
       if (ctx.state !== 'running') { try { ctx.close().catch(() => {}); } catch (e) {} build(); ctx.resume().catch(() => {}); }
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });

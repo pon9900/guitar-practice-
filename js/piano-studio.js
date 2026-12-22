@@ -1,7 +1,7 @@
-import { course, pieces } from './piano-course.js?v=19';
-import { lessons } from './piano-core.js?v=19';
-import * as progress from './progress.js?v=19';
-import { rounds, trend } from './piano-tutor.js?v=19';
+import { course, pieces } from './piano-course.js?v=20';
+import { lessons } from './piano-core.js?v=20';
+import * as progress from './progress.js?v=20';
+import { rounds, trend } from './piano-tutor.js?v=20';
 
 const $ = id => document.getElementById('p-'+id);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

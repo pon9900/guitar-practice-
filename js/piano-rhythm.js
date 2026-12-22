@@ -2,7 +2,7 @@
 // chosen by each rhythm's name in the manual - not the instrument's recordings.
 // Drums  k kick s snare h hat o open p pedal d ride r rim t/m/l toms c clap q/g conga a maracas v clave b bell
 // Bass   R root 3 third 5 fifth 6 sixth 8 octave      Chords  X held x short 1-4 broken
-import { drum, play, load, output } from './piano-voice.js?v=19';
+import { drum, play, load, output } from './piano-voice.js?v=20';
 
 const P = {
   beat8:{label:'8 บีต',meter:4,div:2,bpm:[96,124],k:['x...x...','x..xx...','x...x.x.'],s:['..x...x.'],h:['xxxxxxxx'],bass:['R...R.5.','R..RR...','R.R.5.R.'],comp:['X...X...','x.xx.xx.','12343232'],inst:[0,4,25,27]},
