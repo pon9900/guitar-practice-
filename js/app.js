@@ -1,4 +1,5 @@
-// app.js — UI for the classical guitar practice app
+// Guitar and piano practice room
+import { initPiano } from './piano.js';
 import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js';
 import { getCtx, unlockAudio, pluck, click, practiceClick, restoreDuplexAudio, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js';
 import * as PR from './progress.js';
@@ -107,14 +108,20 @@ function setSw(el, on) { el.classList.toggle('on', !!on); }
 
 // ---------- navigation ----------
 let view = 'songs', songRequest = 0;
+const piano = initPiano({ beginMic, cancelMicStart, keepAwake });
 function show(v) {
   if (v !== view) ++songRequest;
   if (view === 'song' && v !== 'song') { stopAll(); if (G.on) closeGame(); }
   if (view === 'tuner' && v !== 'tuner') tunerStop();
   if (view === 'metro' && v !== 'metro') metroStop();
+  if (view === 'piano' && v !== 'piano') piano.leave();
   view = v;
   if (v === 'songs' && typeof renderHome === 'function') { renderHome(); renderEx(); renderBuiltin(); }
   $$('.view').forEach((el) => el.classList.toggle('on', el.id === 'v-' + v));
+  if (v === 'piano') piano.enter();
+  if (v === 'piano' || location.hash === '#piano') {
+    history.replaceState(null, '', location.pathname + location.search + (v === 'piano' ? '#piano' : ''));
+  }
   $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v || (v === 'song' && b.dataset.v === 'songs')));
 }
 $$('#tabs button').forEach((b) => b.addEventListener('click', () => {
@@ -156,6 +163,7 @@ async function renderLibrary() {
   const all = builtin.map((s) => ({ key: 'b:' + s.file, title: s.title, composer: s.composer, level: s.level, kind: s.kind, category: s.category, tuning: s.tuning, year: s.year, y: s.y, era: s.era, desc: s.desc, json: /\.json$/.test(s.file), load: async () => { const r = await fetch('songs/' + s.file); if (!r.ok) throw new Error('load'); return /\.json$/.test(s.file) ? r.json() : r.text(); } }));
   [...userEntries, ...all].forEach((e) => { entries[e.key] = e; });
   $('#mine').innerHTML = userEntries.length ? `<p class="hint" style="margin:10px 2px 8px">เพลงที่นำเข้า</p>` + userEntries.map((e, i) => songCard(e, true, i)).join('') : '';
+  piano.setLibrary(all.filter(e => e.json && e.kind === 'm'));
   const be = all.filter((e) => !isEx(e));
   const counts = [0, 0, 0, 0, 0, 0]; be.forEach((e) => { if (e.kind !== 'h') counts[e.level] = (counts[e.level] || 0) + 1; });
   const nSad = be.filter((e) => e.kind === 's').length, nHist = be.filter((e) => e.kind === 'h').length;
@@ -254,7 +262,7 @@ PR.onProgress((ev) => {
 });
 setInterval(() => {
   if (document.hidden) return;
-  if (S.playing || W.on || (G.run && !G.paused) || M.on || T.on) PR.tickPractice();
+  if (S.playing || W.on || (G.run && !G.paused) || M.on || T.on || piano.practicing()) PR.tickPractice();
 }, 1000);
 $('#lv').addEventListener('click', (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; LIB.level = ['th','s','h'].includes(b.dataset.lv) ? b.dataset.lv : Number(b.dataset.lv); $$('#lv button').forEach((x) => x.classList.toggle('on', x === b)); renderBuiltin(); });
 $('#q').addEventListener('input', (e) => { LIB.q = e.target.value; renderBuiltin(); });
@@ -1190,6 +1198,7 @@ function frame(t) {
 requestAnimationFrame(frame);
 function suspendPractice() {
   ++songRequest;
+  if (view === 'piano') piano.suspend();
   stopAll(); tunerStop(); metroStop();
   if (G.on) closeGame();
   keepAwake(false);
@@ -1197,6 +1206,11 @@ function suspendPractice() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) suspendPractice(); else lastIdleDraw = -Infinity; });
 window.addEventListener('pagehide', suspendPractice);
 loadLibrary();
+if (location.hash === '#piano') show('piano');
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#piano') show('piano');
+  else if (view === 'piano') show('songs');
+});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // hooks for automated tests

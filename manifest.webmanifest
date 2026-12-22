@@ -1,10 +1,10 @@
 {
-  "name": "ฝึกกีตาร์คลาสสิก",
-  "short_name": "ฝึกกีตาร์",
+  "name": "ฝึกกีตาร์และเปียโน",
+  "short_name": "ห้องซ้อม",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#1b1210",
   "theme_color": "#1b1210",
   "lang": "th",

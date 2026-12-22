@@ -5,12 +5,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>ฝึกกีตาร์</title>
+<title>ฝึกกีตาร์และเปียโน</title>
 <meta name="theme-color" content="#1b1210">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="ฝึกกีตาร์">
+<meta name="apple-mobile-web-app-title" content="ห้องซ้อม">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -268,6 +268,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
 @media(min-width:650px){.chord-mode .live-practice{grid-template-columns:minmax(220px,.75fr) minmax(0,1.25fr);align-items:center}.chord-mode .chord-coach{grid-row:1/3}.chord-mode .live-tab-label{grid-column:2;align-self:end}.chord-mode .tabwrap{grid-column:2;height:240px;min-height:240px;align-self:start}}
 .tag.thai{background:#314a3d;color:#b5e7c9}
 </style>
+<link rel="stylesheet" href="piano.css">
 </head>
 <body>
 <div id="app">
@@ -300,6 +301,62 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
       <div id="builtin"></div>
       <p class="hint">รองรับไฟล์ .musicxml .mxl .xml — ส่งออกได้จากโปรแกรม MuseScore (File → Export → MusicXML) ถ้าในไฟล์มีหลายแนว แอปจะให้เลือกแนวกีตาร์</p>
       <p class="hint">เพลงในคลังหลักใช้ทำนองเก่าหรือแหล่งโน้ตที่อนุญาตให้ใช้ ดูที่มาและรายละเอียดแต่ละเพลงที่ปุ่ม ⋯ ในหน้าเพลง เพลงที่นำเข้าเองเก็บในเบราว์เซอร์เครื่องนี้ ไม่อัปโหลดขึ้น GitHub กรุณาใช้ไฟล์ที่มีสิทธิ์นำมาใช้</p>
+    </div>
+  </section>
+
+  <section class="view" id="v-piano" aria-label="ฝึกเปียโน">
+    <div class="p-room">
+      <header class="p-row">
+        <h1>เปียโน</h1>
+        <div class="p-inputs">
+          <button class="btn" id="p-mic" aria-pressed="false">ใช้ไมค์</button>
+          <button class="btn pri" id="p-midi" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M6 13v-2m2-2V7m4 1V6m4 3V7m2 6v-2m-8 11v-4h4v4"/></svg>
+            <span>เชื่อม MIDI</span>
+          </button>
+        </div>
+      </header>
+      <div id="p-source" role="status"></div>
+      <div class="p-row" id="p-devices" hidden>
+        <select id="p-port" aria-label="อุปกรณ์ MIDI"></select>
+        <label><input type="checkbox" id="p-monitor"> เสียงจากเว็บ</label>
+      </div>
+      <div class="p-row p-controls">
+        <select id="p-lesson" aria-label="เลือกบทฝึกหรือเพลง"></select>
+        <button class="btn" id="p-reset">↺ เริ่มใหม่</button>
+      </div>
+      <div class="p-score">
+        <div class="p-row">
+          <div><small id="p-caption">โน้ตที่ต้องกด</small><strong id="p-goal"></strong></div>
+          <div class="p-right"><small id="p-step"></small><b id="p-best"></b></div>
+        </div>
+        <div id="p-track"><i></i></div>
+        <div id="p-staff"></div>
+        <div class="p-row p-report">
+          <span id="p-hint" aria-live="polite"></span>
+          <span id="p-played"></span>
+        </div>
+      </div>
+      <div class="p-row p-nav">
+        <button id="p-prev" aria-label="เลื่อนไปทางเสียงต่ำ">‹</button>
+        <button id="p-center">กลับโดกลาง</button>
+        <span id="p-range"></span>
+        <button id="p-next" aria-label="เลื่อนไปทางเสียงสูง">›</button>
+      </div>
+      <div id="p-viewport"><div id="p-keys" role="group" aria-label="เปียโน 88 คีย์"></div></div>
+      <div class="p-row p-tools">
+        <button class="btn" id="p-demo">▶ ฟังตัวอย่าง</button>
+        <label for="p-speed">ความเร็ว <output id="p-tempo"></output></label>
+        <input type="range" min="40" max="160" step="1" value="70" id="p-speed" aria-label="ความเร็วตัวอย่าง">
+      </div>
+      <div id="p-notes"></div>
+      <details>
+        <summary>วิธีต่อเปียโนและฝึกด้วยไมค์</summary>
+        <p>เปิดเปียโน ต่อพอร์ต USB MIDI หรือ USB TO HOST กับคอมด้วยสายส่งข้อมูล เปิดเว็บใน Chrome หรือ Edge กด “เชื่อม MIDI” แล้วอนุญาต เลือกชื่อเครื่องและลองกดโดกลาง (C4) ถ้าเปียโนมีเสียงอยู่แล้วให้ปิด “เสียงจากเว็บ” ไว้</p>
+        <p>ถ้าเครื่องมีแค่ช่องชาร์จหรือเบราว์เซอร์ไม่รองรับ MIDI ให้กด “ใช้ไมค์” วางใกล้ลำโพงเปียโน เล่นโน้ตเดี่ยวทีละตัวโดยเว้นเสียงก่อนกดซ้ำ งดเหยียบเพดัลขณะใช้ไมค์ เสียงประมวลผลในเครื่อง</p>
+        <p>แตะคีย์บนจอได้ทันที เลข 1–7 คือ โด เร มี ฟา ซอล ลา ที ตรงกับสติกเกอร์ แถบโน้ตแสดงระดับเสียงตามลำดับ ฟังจังหวะได้จากปุ่มตัวอย่าง คะแนนคิดจากจำนวนขั้นที่กดถูกครั้งแรก โดยไม่จับเวลา</p>
+      </details>
+      <small id="p-credit"></small>
     </div>
   </section>
 
@@ -405,7 +462,8 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
   </section>
 </main>
 <nav class="tabs" id="tabs">
-  <button data-v="songs" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>เพลง</button>
+  <button data-v="songs" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>กีตาร์</button>
+  <button data-v="piano"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16m5-16v16m5-16v16"/><path stroke-width="3.6" d="M7 4v10m5-10v10m5-10v10"/></svg>เปียโน</button>
   <button data-v="tuner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-7"/></svg>จูนเสียง</button>
   <button data-v="metro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3h8l4 18H4z"/><path d="M12 17l5-10"/></svg>เมโทรนอม</button>
 </nav>
