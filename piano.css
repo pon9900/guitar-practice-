@@ -208,7 +208,13 @@
 
 #p-devices{flex-wrap:wrap}
 #p-port{min-width:120px;max-width:100%}
-#p-devices #p-send{min-height:38px;font-size:14px}
+#p-devices :is(#p-send,#p-rescan){min-height:38px;font-size:14px}
+#p-devices #p-rescan{color:var(--gold);border:1px solid #70563b}
+@media(max-width:600px){
+  #p-devices:not(:has(#p-port[hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto}
+  #p-devices #p-port{width:100%;min-width:0;font-size:16px}
+  #p-devices #p-monitor{margin-left:0}
+}
 #link-dialog{margin:auto;width:min(92vw,450px);max-height:86vh;background:#261f1c;color:#f7f0e6;border:1px solid #6a5342;border-radius:20px;padding:18px;overscroll-behavior:contain;line-height:1.55}
 #link-dialog::backdrop{background:#0b0806ba}
 #link-dialog header{display:flex;justify-content:space-between;align-items:center}

@@ -1,3 +1,4 @@
+import { inputList, inputRank, preferredInput } from './midi-inputs.js';
 import { pianoLink } from './piano-link.js';
 import { pieces, forHand, phrases, timeGrid } from './piano-course.js';
 import { initStudio } from './piano-studio.js';
@@ -353,7 +354,11 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     el('demo').disabled = !!unsub || askingMic || !!phase || link.sending;
     el('mic').disabled = poly() || busy || link.sending || link.receiving;
     el('midi').disabled = !!phase;
-    el('send').disabled = busy || !input;
+    el('send').disabled = busy || !input || scanning;
+    el('rescan').hidden = link.receiving || link.sending;
+    el('rescan').disabled = busy || waiting;
+    el('rescan').textContent = scanning ? 'หยุดค้นหา' : 'ค้นหาใหม่';
+    el('port').disabled = !!phase || waiting;
     el('monitor').parentElement.hidden=link.sending;
     el('session').hidden = free();
   };
@@ -445,6 +450,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   }
   function startClock() {
     if (unsub || askingMic || free()) return;
+    if (scanning) refreshPorts();
     const c=unlockAudio();
     reset();
     const meter=lesson.meter || 4, unit=60/Number(speed.value);
@@ -589,6 +595,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   }
   el('demo').onclick = () => {
     if (demo) return stopDemo();
+    if (scanning) refreshPorts();
     unlockAudio();
     clearKeys();
     el('played').textContent = '';
@@ -710,58 +717,120 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       }
     }
   }
+  let ports=[], pinned=false, scanning=false, scanTimer, portGeneration=0;
+  const probes=new Map();
+  const routeHint='ใน Web MIDI Connect ให้เปิด ⇆ → Connection Panel เลือกเปียโนเป็นขาเข้าเว็บ แล้วกดค้นหาใหม่';
+  function releasePort(port) {
+    port.onmidimessage=null;
+    try {port.close?.()?.catch?.(()=>{})} catch {}
+  }
+  function stopScan(keep) {
+    clearTimeout(scanTimer);
+    scanning=false;
+    const old=[...probes.keys()];
+    probes.clear();
+    for (const p of old) if (p!==keep) releasePort(p);
+  }
   function detach() {
+    ++portGeneration;
+    stopScan();
     if (input && phase) reset();
     if (input) {
       link.close();
       const previous=input;
       input=null;
-      previous.onmidimessage=null;
-      try {previous.close?.()?.catch?.(()=>{})} catch {}
+      releasePort(previous);
     }
     heardMidi=false;
     clearKeys();
   }
-  function choose(port) {
-    if (port && input === port) return;
-    detach();
-    if (!port) {
-      status('ยังไม่พบ MIDI · ตรวจพอร์ตและสาย USB ส่งข้อมูล แล้วเสียบใหม่ได้เลย');
-      return;
+  function describeInput() {
+    if (!input) return status('ยังไม่พบ MIDI · ตรวจสายหรือ Bluetooth แล้วกดค้นหาใหม่');
+    if (!inputRank(input) && !ports.some(inputRank)) {
+      return status('พบเฉพาะพอร์ตเสมือน · '+routeHint);
     }
-    input = port;
+    status('เปิดพอร์ตแล้ว · '+(input.name || 'MIDI')+' · ลองกดโดกลาง C4');
+  }
+  function listen(port) {
+    // Some iOS Web MIDI hosts provide a plain event without currentTarget.
+    port.onmidimessage=e=>{
+      if (port===input && active && inRoom() && !document.hidden && !demo && e.data) handleMidi(e.data);
+    };
+    controls();
+  }
+  // An explicit scan temporarily listens for a key on all visible inputs.
+  // The first note selects that input and is passed to the exercise exactly once.
+  function scan() {
+    if (!ports.length) {describeInput();controls();return}
+    scanning=true;
+    const generation=portGeneration;
+    controls();
+    status('พบ '+ports.length+' พอร์ต · กดคีย์บนเปียโนจริงภายใน 12 วินาที');
+    scanTimer=setTimeout(()=>{if(scanning)refreshPorts(false,false,'timeout')},12000);
+    for (const port of ports) {
+      probes.set(port,generation);
+      Promise.resolve().then(()=>{
+        if (probes.get(port)===generation) return port.open?.();
+      }).then(()=>{
+        if (probes.get(port)!==generation) return;
+        port.onmidimessage=e=>{
+          if (probes.get(port)!==generation || !active || !inRoom() || document.hidden || demo ||
+              !e.data || midiEvent(e.data)?.type!=='down') return;
+          stopScan(port);
+          input=port;
+          pinned=true;
+          el('port').selectedIndex=ports.indexOf(port);
+          listen(port);
+          handleMidi(e.data);
+        };
+      }).catch(()=>{if (probes.get(port)===generation) probes.delete(port)});
+    }
+  }
+  function choose(port,timeout=false) {
+    if (port && input===port) return;
+    detach();
+    controls();
+    if (!port) return describeInput();
+    const generation=portGeneration;
+    input=port;
     status('กำลังเปิด '+(port.name || 'MIDI')+'…');
     Promise.resolve().then(()=>port.open?.()).then(()=>{
-      if (input !== port) return;
-      // Some iOS Web MIDI hosts provide a plain event without currentTarget.
-      port.onmidimessage = e=>{
-        if (port===input && active && inRoom() && !document.hidden && !demo && e.data) handleMidi(e.data);
-      };
-      controls();
-      status('เปิดพอร์ตแล้ว · '+(port.name || 'MIDI')+' · ลองกดโดกลาง C4');
+      if (input!==port || portGeneration!==generation) return;
+      listen(port);
+      if (timeout && ports.some(inputRank)) status('ยังไม่ได้รับโน้ต · ตรวจพอร์ตขาเข้าแล้วลองกด C4');
+      else describeInput();
     }).catch(()=>{
-      if (input !== port) return;
-      input = null;
+      if (input!==port || portGeneration!==generation) return;
+      input=null;
+      controls();
       status('เปิดพอร์ตไม่ได้ ปิดแอปที่ใช้ MIDI แล้วลองเชื่อมใหม่');
     });
   }
-  let ports=[];
-  function refreshPorts() {
+  function refreshPorts(search=false,changed=false,reason='') {
     if (!access) return;
-    const all=access.inputs;
-    const list=ports=Array.from(all?.values?.() ?? Object.values(all || {})).filter(p=>p && p.state!=='disconnected');
-    const selected = list.includes(input) ? input : list[0];
-    el('devices').hidden = !list.length;
-    el('port').replaceChildren(...list.map((p,i)=>new Option(p.name || 'MIDI '+(i+1),p.id ?? i)));
-    if (selected) el('port').selectedIndex = list.indexOf(selected);
-    choose(selected);
+    const list=inputList(access);
+    if (changed && list.length===ports.length && list.every((p,i)=>p===ports[i] ||
+        (p.id && p.id===ports[i].id && p.name===ports[i].name && ports[i].state!=='disconnected'))) return;
+    const selected=preferredInput(list,input,pinned || link.sending || !!phase);
+    if (selected!==input && (!input?.id || input.id!==selected?.id)) pinned=false;
+    ports=list;
+    el('devices').hidden=false;
+    el('port').replaceChildren(...ports.map((p,i)=>new Option(p.name || 'MIDI '+(i+1),p.id ?? i)));
+    if (!ports.length) el('port').add(new Option('ไม่มีพอร์ต MIDI',''));
+    el('port').selectedIndex=Math.max(0,ports.indexOf(selected));
+    if (search || (changed && scanning)) {detach();scan();return}
+    choose(selected,reason==='timeout');
   }
-  el('port').onchange = () => choose(ports[el('port').selectedIndex]);
+  el('port').onchange=()=>{
+    const selection=ports[el('port').selectedIndex];
+    pinned=!!selection;
+    choose(selection);
+  };
   el('monitor').onchange = () => { clearKeys(); if (el('monitor').checked) unlockAudio(); };
   function disconnect() {
     ++ticket;
     link.close();
-    ports=[];
+    ports=[]; pinned=false;
     if (access) access.onstatechange = null;
     access = null; waiting = false;
     detach();
@@ -770,7 +839,14 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     el('midi').setAttribute('aria-pressed','false');
     status(standby());
   }
-  el('midi').onclick = async () => {
+  el('rescan').onclick=()=>{
+    if (scanning) return refreshPorts();
+    if (!access || link.sending || phase || demo || waiting) return;
+    disconnect();
+    connect(true);
+  };
+  el('midi').onclick=()=>connect(false);
+  async function connect(search) {
     cancelRepeat();
     if (access || waiting || link.receiving) return disconnect();
     if (!supported()) {
@@ -792,9 +868,9 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       label.textContent = 'ตัด MIDI';
       el('midi').setAttribute('aria-pressed','true');
       access.onstatechange = e => {
-        if (e?.port?.type!=='output') refreshPorts();
+        if (e?.port?.type!=='output') refreshPorts(false,true);
       };
-      refreshPorts();
+      refreshPorts(search);
     } catch (err) {
       if (request!==ticket) return;
       disconnect();
