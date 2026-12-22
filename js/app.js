@@ -109,6 +109,21 @@ function setSw(el, on) { el.classList.toggle('on', !!on); }
 // ---------- navigation ----------
 let view = 'songs', songRequest = 0;
 const piano = initPiano({ beginMic, cancelMicStart, keepAwake });
+let instrument = 'guitar';
+function selectInstrument(name) {
+  instrument = name;
+  LS.set('instrument', name);
+  for (const b of $$('#instruments button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.instrument === name));
+  }
+}
+for (const b of $$('#instruments button')) {
+  b.addEventListener('click', () => {
+    const toPiano = b.dataset.instrument === 'piano';
+    if (toPiano && view !== 'piano') show('piano');
+    if (!toPiano && view !== 'songs' && view !== 'song') show(S.song ? 'song' : 'songs');
+  });
+}
 function show(v) {
   if (v !== view) ++songRequest;
   if (view === 'song' && v !== 'song') { stopAll(); if (G.on) closeGame(); }
@@ -116,11 +131,13 @@ function show(v) {
   if (view === 'metro' && v !== 'metro') metroStop();
   if (view === 'piano' && v !== 'piano') piano.leave();
   view = v;
+  if (v === 'piano') selectInstrument('piano');
+  if (v === 'song' || v === 'songs') selectInstrument('guitar');
   if (v === 'songs' && typeof renderHome === 'function') { renderHome(); renderEx(); renderBuiltin(); }
   $$('.view').forEach((el) => el.classList.toggle('on', el.id === 'v-' + v));
   if (v === 'piano') piano.enter();
-  if (v === 'piano' || location.hash === '#piano') {
-    history.replaceState(null, '', location.pathname + location.search + (v === 'piano' ? '#piano' : ''));
+  if (v === 'piano' || location.hash === '#piano' || location.hash === '#guitar') {
+    history.replaceState(null, '', location.pathname + location.search + (instrument === 'piano' ? '#piano' : ''));
   }
   $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v || (v === 'song' && b.dataset.v === 'songs')));
 }
@@ -1206,12 +1223,20 @@ function suspendPractice() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) suspendPractice(); else lastIdleDraw = -Infinity; });
 window.addEventListener('pagehide', suspendPractice);
 loadLibrary();
-if (location.hash === '#piano') show('piano');
+if (location.search === '?update=09') history.replaceState(null, '', location.pathname + location.hash);
+if (location.hash === '#piano' || (!location.hash && LS.get('instrument') === 'piano')) show('piano');
+else if (location.hash === '#guitar') selectInstrument('guitar');
 window.addEventListener('hashchange', () => {
   if (location.hash === '#piano') show('piano');
-  else if (view === 'piano') show('songs');
+  else if (location.hash === '#guitar' || view === 'piano') show('songs');
 });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) toast('มีเวอร์ชันใหม่ รีเฟรชเมื่อซ้อมเสร็จเพื่ออัปเดต', 7000);
+  });
+}
 
 // hooks for automated tests
 if (['localhost', '127.0.0.1'].includes(location.hostname)) window.GP = { S, G, W, T, M, mic, PR, now: audioNow, waitGroups, confetti, suspend: () => getCtx().suspend(), flash, lat: () => Math.round((getCtx().currentTime - heardNow()) * 1000), ct: () => { const c = getCtx().currentTime, s = P.segs; let g = s[0]; for (const x of s) if (x.time0 <= c) g = x; return g.beat0 + (c - g.time0) * bps(); }, parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };
