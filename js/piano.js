@@ -103,10 +103,74 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   const poly = () => lesson.steps[0]?.notes.length > 1;
   const pressed = () => [...new Set([...held.values()].map(v=>v.note))].sort((a,b)=>a-b);
   const bestKey = () => 'piano:'+lesson.id;
+  // One playable keyboard. In detail view a second, fixed overview is a
+  // range picker only, so exploring the keyboard never counts as a mistake.
+  const overview = el('map'), frame = el('window'), detail = el('detail');
+  const miniKeys = new Map(), whiteNotes = [];
+  let enlarged = matchMedia('(max-width: 980px)').matches;
+  try {
+    const saved = localStorage.getItem('gp:piano-detail');
+    if (saved === 'on' || saved === 'off') enlarged = saved === 'on';
+  } catch {}
+  function placeKeyboard() {
+    overview.hidden = detail.hidden = el('map-tip').hidden = !enlarged;
+    (enlarged ? detail : el('board')).append(viewport);
+    el('zoom').setAttribute('aria-pressed', String(enlarged));
+    el('zoom').textContent = enlarged ? 'เต็มแผงเท่านั้น' : 'ขยายคีย์';
+  }
+  function focusOverview(index) {
+    const i = Math.min(51,Math.max(0, index));
+    centerOn(whiteNotes[i]);
+    range();
+  }
+  function seek(e) {
+    const rect = overview.getBoundingClientRect();
+    focusOverview(Math.floor(52*(e.clientX-rect.left)/rect.width));
+  }
+  overview.onpointerdown = e => {
+    if (e.button !== 0) return;
+    overview.setPointerCapture(e.pointerId);
+    seek(e);
+  };
+  overview.onpointermove = e => {
+    if (overview.hasPointerCapture(e.pointerId)) seek(e);
+  };
+  overview.onkeydown = e => {
+    const current = Number(overview.getAttribute('aria-valuenow'))-1;
+    const next = {Home:0,End:51,ArrowLeft:current-1,ArrowRight:current+1,
+      ArrowUp:current+1,ArrowDown:current-1,PageUp:current+7,PageDown:current-7}[e.key];
+    if (typeof next === 'number') { e.preventDefault(); focusOverview(next); }
+  };
+  el('zoom').onclick = () => {
+    enlarged = !enlarged;
+    try { localStorage.setItem('gp:piano-detail', enlarged ? 'on':'off'); } catch {}
+    placeKeyboard();
+    centerOn(target()?.notes[0] ?? pressed()[0] ?? 60);
+    follow(target()?.notes || []);
+    range();
+  };
+  function addOverviewKey(n, button) {
+    const k = document.createElement('i');
+    k.className = white(n) ? 'ivory' : 'ebony';
+    k.style.left = button.style.left;
+    k.dataset.pitch = n;
+    k.setAttribute('aria-hidden','true');
+    miniKeys.set(n,k);
+    overview.append(k);
+    if (!white(n)) return;
+    if (n === 21 || n%12 === 0) {
+      const label = document.createElement('span');
+      label.textContent = noteName(n);
+      label.style.left = (whiteNotes.length+0.5)*100/52+'%';
+      if (n === 60) label.className = 'middle';
+      el('octaves').append(label);
+    }
+    whiteNotes.push(n);
+  }
   const keyWidth = () => keyboard.clientWidth / 52;
   const centerOn = n => { viewport.scrollLeft = keys.get(n).offsetLeft + keys.get(n).offsetWidth/2 - viewport.clientWidth/2; };
   function follow(notes, force=false) {
-    if (!active || !notes.length || !viewport.clientWidth) return;
+    if (!active || !enlarged || !notes.length || !viewport.clientWidth) return;
     const a = keys.get(notes[0]), b = keys.get(notes.at(-1));
     const left = a.offsetLeft, right = b.offsetLeft + b.offsetWidth;
     if (force || left < viewport.scrollLeft || right > viewport.scrollLeft + viewport.clientWidth) {
@@ -114,6 +178,17 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     }
   }
   function range() {
+    if (!enlarged || !keyboard.clientWidth) return;
+    const width = viewport.clientWidth/keyboard.clientWidth;
+    const start = Math.max(0,Math.min(1-width, viewport.scrollLeft/keyboard.clientWidth));
+    frame.style.left = (start*100)+'%';
+    frame.style.width = (width*100)+'%';
+    const middle = Math.min(51,Math.floor((start+width/2)*52));
+    const edge = Math.floor(width*26);
+    overview.setAttribute('aria-valuemin',String(1+edge));
+    overview.setAttribute('aria-valuemax',String(Math.floor(52-width*26)+1));
+    overview.setAttribute('aria-valuenow',String(middle+1));
+    overview.setAttribute('aria-valuetext',noteName(whiteNotes[middle]));
     const visible = [...keys].filter(([n,k]) => white(n) && k.offsetLeft+k.offsetWidth/2 >= viewport.scrollLeft &&
       k.offsetLeft+k.offsetWidth/2 <= viewport.scrollLeft+viewport.clientWidth);
     if (visible.length) el('range').textContent = noteName(visible[0][0])+' – '+noteName(visible.at(-1)[0]);
@@ -127,10 +202,19 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   function paint() {
     const notes = pressed(), wanted = target()?.notes || [];
     for (const [n,k] of keys) {
-      k.classList.toggle('wanted', wanted.includes(n));
-      k.classList.toggle('down', notes.includes(n));
-      k.classList.toggle('wrong', notes.includes(n) && heldWrong(n));
+      const wrong = notes.includes(n) && heldWrong(n);
+      for (const item of [k,miniKeys.get(n)]) {
+        item.classList.toggle('wanted', wanted.includes(n));
+        item.classList.toggle('down', notes.includes(n));
+        item.classList.toggle('wrong', wrong);
+      }
     }
+    const display = free() ? notes : wanted;
+    el('lcd').textContent = chordName(display) || (display.length > 2 ? display.length+' KEY' : names(display)) || '88';
+    if (display.length === 1) {
+      const n = display[0], i = whiteNotes.indexOf(n);
+      el('position').textContent = i === -1 ? 'ระหว่าง '+noteName(n-1)+'–'+noteName(n+1) : 'คีย์ขาวที่ '+(i+1);
+    } else el('position').textContent = display.length ? 'กดพร้อมกัน '+display.length+' คีย์' : 'A0 – C8';
     if (free()) {
       el('goal').textContent = chordName(notes) || names(notes) || 'A0 – C8';
       el('hint').textContent = notes.length ? names(notes) : 'ลองกด C4 · E4 · G4 พร้อมกัน';
@@ -240,7 +324,9 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     };
     keys.set(n,k);
     keyboard.append(k);
+    addOverviewKey(n,k);
   }
+  placeKeyboard();
   function initialHint() {
     hint(unsub ? 'เล่นทีละตัว เว้นเสียงก่อนกดซ้ำ' : poly() ? 'กดคีย์สีทองพร้อมกัน' : 'กดให้ถูกเพื่อไปตัวถัดไป');
   }

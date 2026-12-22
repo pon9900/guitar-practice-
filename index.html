@@ -358,13 +358,34 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
           <span id="p-played"></span>
         </div>
       </div>
-      <div class="p-row p-nav">
-        <button id="p-prev" aria-label="เลื่อนไปทางเสียงต่ำ">‹</button>
-        <button id="p-center">กลับโดกลาง</button>
-        <span id="p-range"></span>
-        <button id="p-next" aria-label="เลื่อนไปทางเสียงสูง">›</button>
+      <div class="p-row p-layout">
+        <b>เต็มแผง 88 คีย์</b>
+        <span id="p-position"></span>
+        <button id="p-zoom" aria-pressed="false" aria-controls="p-detail">ขยายคีย์</button>
       </div>
-      <div id="p-viewport"><div id="p-keys" role="group" aria-label="เปียโน 88 คีย์"></div></div>
+      <div id="p-console">
+        <div class="p-fascia" aria-hidden="true">
+          <i></i><div class="p-knob"></div><div class="p-leds"></div>
+          <b id="p-lcd"></b>
+          <div class="p-leds"></div><div class="p-knob"></div><i></i>
+        </div>
+        <div id="p-board">
+          <div id="p-map" hidden role="slider" tabindex="0" aria-label="เลือกช่วงคีย์ที่ต้องการขยาย" aria-valuemin="1" aria-valuemax="52" aria-valuenow="24">
+            <div id="p-window"></div>
+          </div>
+          <div id="p-viewport"><div id="p-keys" role="group" aria-label="เปียโน 88 คีย์"></div></div>
+        </div>
+        <div id="p-octaves" aria-hidden="true"></div>
+      </div>
+      <div id="p-detail" hidden>
+        <div class="p-row p-nav">
+          <button id="p-prev" aria-label="เลื่อนไปทางเสียงต่ำ">‹</button>
+          <button id="p-center">กลับโดกลาง</button>
+          <span id="p-range"></span>
+          <button id="p-next" aria-label="เลื่อนไปทางเสียงสูง">›</button>
+        </div>
+      </div>
+      <div class="p-legend"><span>ต้องกด</span><span>กำลังกด</span><span>กดผิด</span><span id="p-map-tip" hidden>แตะแผงบนเพื่อขยายช่วง</span></div>
       <div class="p-row p-tools">
         <button class="btn" id="p-demo">▶ ฟังตัวอย่าง</button>
         <label for="p-speed">ความเร็ว <output id="p-tempo"></output></label>
@@ -373,6 +394,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
       <div id="p-notes"></div>
       <details>
         <summary>วิธีต่อเปียโนและฝึกด้วยไมค์</summary>
+        <p>เทียบตำแหน่งกับเปียโนจริงจากซ้ายไปขวา A0 ถึง C8 จุดอ้างอิงคือโดกลาง C4 กด “ขยายคีย์” แล้วแตะหรือลากบนแผง 88 คีย์เพื่อเลือกช่วงที่ต้องการเล่นด้านล่าง กด “เต็มแผงเท่านั้น” เพื่อเล่นบนแผงใหญ่โดยตรง</p>
         <p>เปิดเปียโน ต่อพอร์ต USB MIDI หรือ USB TO HOST กับคอมด้วยสายส่งข้อมูล เปิดเว็บใน Chrome หรือ Edge กด “เชื่อม MIDI” แล้วอนุญาต เลือกชื่อเครื่องและลองกดโดกลาง (C4) ถ้าเปียโนมีเสียงอยู่แล้วให้ปิด “เสียงจากเว็บ” ไว้</p>
         <p>ถ้าเครื่องมีแค่ช่องชาร์จหรือเบราว์เซอร์ไม่รองรับ MIDI ให้กด “ใช้ไมค์” วางใกล้ลำโพงเปียโน เล่นโน้ตเดี่ยวทีละตัวโดยเว้นเสียงก่อนกดซ้ำ งดเหยียบเพดัลขณะใช้ไมค์ เสียงประมวลผลในเครื่อง</p>
         <p>แตะคีย์บนจอได้ทันที เลข 1–7 คือ โด เร มี ฟา ซอล ลา ที ตรงกับสติกเกอร์ แถบโน้ตแสดงระดับเสียงตามลำดับ ฟังจังหวะได้จากปุ่มตัวอย่าง คะแนนคิดจากจำนวนขั้นที่กดถูกครั้งแรก โดยไม่จับเวลา</p>
