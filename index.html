@@ -277,6 +277,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
 .tag.thai{background:#314a3d;color:#b5e7c9}
 </style>
 <link rel="stylesheet" href="piano.css">
+<link rel="stylesheet" href="studio.css">
 </head>
 <body>
 <div id="app">
@@ -326,9 +327,29 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
   </section>
 
   <section class="view" id="v-piano" aria-label="ฝึกเปียโน">
-    <div class="p-room">
+    <div id="p-hub">
+      <header class="ps-top"><h1>ห้องซ้อมเปียโน</h1><button class="btn" data-start="free">เล่นอิสระ ›</button></header>
+      <nav aria-label="หน้าฝึกเปียโน">
+        <button data-page="learn">บทเรียน</button>
+        <button data-page="songs">คลังเพลง</button>
+        <button data-page="stats">ผลการซ้อม</button>
+      </nav>
+      <div id="p-learn"></div>
+      <div id="p-songs" hidden>
+        <div class="ps-search">
+          <input type="search" id="p-search" aria-label="ค้นหาเพลง" placeholder="ค้นหาชื่อเพลงหรือผู้แต่ง">
+          <select id="p-level" aria-label="ระดับ"><option value="0">ทุกระดับ</option><option value="1">เริ่มต้น</option><option value="2">กลาง</option><option value="3">ท้าทาย</option></select>
+        </div>
+        <div id="p-filters"></div>
+        <div class="ps-head"><h2>เพลงสำหรับฝึก</h2><small id="p-count"></small></div>
+        <div id="p-list"></div>
+      </div>
+      <div id="p-stats" hidden></div>
+      <p id="p-error" role="status"></p>
+    </div>
+    <div class="p-room" id="p-room" hidden>
       <header class="p-row">
-        <h1>เปียโน</h1>
+        <button id="p-home" class="btn">‹ ห้องซ้อม</button>
         <div class="p-inputs">
           <button class="btn" id="p-mic" aria-pressed="false">ใช้ไมค์</button>
           <button class="btn pri" id="p-midi" aria-pressed="false">
@@ -345,6 +366,19 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
       <div class="p-row p-controls">
         <select id="p-lesson" aria-label="เลือกบทฝึกหรือเพลง"></select>
         <button class="btn" id="p-reset">↺ เริ่มใหม่</button>
+      </div>
+      <div id="p-session">
+        <div class="ps-options">
+          <select id="p-hand" aria-label="เลือกมือ" hidden><option value="right">มือขวา</option><option value="left">มือซ้าย</option><option value="both">สองมือ</option></select>
+          <select id="p-section" aria-label="เลือกท่อน" hidden></select>
+          <button id="p-loop" aria-pressed="false">↻ วนซ้ำ</button>
+          <button id="p-timed">จับจังหวะ</button>
+        </div>
+        <div id="p-pulse" hidden><i></i><span></span></div>
+        <div id="p-feedback" hidden>
+          <b id="p-summary"></b><span id="p-advice"></span>
+          <div><button id="p-review"></button><button id="p-next-lesson">บทแนะนำถัดไป ›</button></div>
+        </div>
       </div>
       <div class="p-score">
         <div class="p-row">
@@ -389,7 +423,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
       <div class="p-row p-tools">
         <button class="btn" id="p-demo">▶ ฟังตัวอย่าง</button>
         <label for="p-speed">ความเร็ว <output id="p-tempo"></output></label>
-        <input type="range" min="40" max="160" step="1" value="70" id="p-speed" aria-label="ความเร็วตัวอย่าง">
+        <input type="range" min="40" max="160" step="1" value="70" id="p-speed" aria-label="ความเร็วในการซ้อม">
       </div>
       <div id="p-notes"></div>
       <details>
@@ -397,7 +431,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
         <p>เทียบตำแหน่งกับเปียโนจริงจากซ้ายไปขวา A0 ถึง C8 จุดอ้างอิงคือโดกลาง C4 กด “ขยายคีย์” แล้วแตะหรือลากบนแผง 88 คีย์เพื่อเลือกช่วงที่ต้องการเล่นด้านล่าง กด “เต็มแผงเท่านั้น” เพื่อเล่นบนแผงใหญ่โดยตรง</p>
         <p>เปิดเปียโน ต่อพอร์ต USB MIDI หรือ USB TO HOST กับคอมด้วยสายส่งข้อมูล เปิดเว็บใน Chrome หรือ Edge กด “เชื่อม MIDI” แล้วอนุญาต เลือกชื่อเครื่องและลองกดโดกลาง (C4) ถ้าเปียโนมีเสียงอยู่แล้วให้ปิด “เสียงจากเว็บ” ไว้</p>
         <p>ถ้าเครื่องมีแค่ช่องชาร์จหรือเบราว์เซอร์ไม่รองรับ MIDI ให้กด “ใช้ไมค์” วางใกล้ลำโพงเปียโน เล่นโน้ตเดี่ยวทีละตัวโดยเว้นเสียงก่อนกดซ้ำ งดเหยียบเพดัลขณะใช้ไมค์ เสียงประมวลผลในเครื่อง</p>
-        <p>แตะคีย์บนจอได้ทันที เลข 1–7 คือ โด เร มี ฟา ซอล ลา ที ตรงกับสติกเกอร์ แถบโน้ตแสดงระดับเสียงตามลำดับ ฟังจังหวะได้จากปุ่มตัวอย่าง คะแนนคิดจากจำนวนขั้นที่กดถูกครั้งแรก โดยไม่จับเวลา</p>
+        <p>แตะคีย์บนจอได้ทันที เลข 1–7 คือ โด เร มี ฟา ซอล ลา ที ตรงกับสติกเกอร์ แถบโน้ตแสดงระดับเสียงตามลำดับ ฟังจังหวะได้จากปุ่มตัวอย่าง โหมดปกติให้คะแนนจากขั้นที่กดถูกครั้งแรก กด “จับจังหวะ” เพื่อเริ่มนับนำแล้วเล่นตามเสียงเคาะ ใช้ MIDI หรือคีย์บนจอ คะแนนคิดจากขั้นที่ถูกทั้งโน้ตและเวลา ปรับ BPM ก่อนเริ่มได้ เลือก “วนซ้ำ” เพื่อซ้อมท่อนเดิมต่อเนื่อง</p>
       </details>
       <small id="p-credit"></small>
     </div>

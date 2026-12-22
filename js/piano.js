@@ -1,11 +1,13 @@
-import { unlockAudio, getCtx, mic } from './audio.js';
+import { pieces, forHand, phrases, timeGrid } from './piano-course.js';
+import { initStudio } from './piano-studio.js';
+import { unlockAudio, getCtx, mic, practiceClick } from './audio.js';
 import { noteName, midiToFreq } from './music.js';
 import * as progress from './progress.js';
 import { lessons, Practice, melody, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js';
 
 const names = notes => notes.map(n => noteName(n).replace('#','♯')).join(' · ');
 const describe = n => solfege[white(n) || white(n-1)] + (white(n) ? '' : '♯');
-const chordLabels = ['C', 'Am', 'F', 'G', 'C'];
+
 
 // A short hammer attack with a decaying overtone. No remote sample bank.
 function sound(note, velocity = 88) {
@@ -67,7 +69,7 @@ function guide(steps, index, width, chords) {
       parts.push(`<ellipse cx="${x}" cy="${cy}" rx="5.7" ry="3.8" transform="rotate(-20 ${x} ${cy})"/>`);
       if (!white(n)) parts.push(`<text x="${x-17}" y="${cy+5}" stroke="none" font-size="16">♯</text>`);
     });
-    const label = chords ? chordLabels[index+i] : names(notes).replace(' · ','/');
+    const label = chords ? chordName(notes) : names(notes).replace(' · ','/');
     parts.push(`<text x="${x}" y="${98+low}" stroke="none" text-anchor="middle" font-size="${notes.length>1 && !chords ? 12 : 14}" font-weight="650">${label}</text></g>`);
   });
   return `<svg viewBox="0 ${-high} ${w} ${106+high+low}" width="${w}" aria-hidden="true">${parts.join('')}</svg>`;
@@ -91,18 +93,20 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     picker.append(g);
   };
   group('แบบฝึกหัด', lessons);
+  group('เพลงฝึกสองมือ', pieces);
   function setLibrary(entries) {
+    studio.setLibrary(entries);
     library = entries;
-    while (picker.children.length > 1) picker.lastChild.remove();
+    while (picker.children.length > 2) picker.lastChild.remove();
     group('เพลงไทย', entries.filter(e => e.category === 'thai'));
     group('ทำนองคลาสสิก', entries.filter(e => e.category !== 'thai'));
     picker.value = lesson.id;
   }
   const target = () => demo ? lesson.steps[demo.index] : run.current;
   const free = () => lesson.id === 'free';
-  const poly = () => lesson.steps[0]?.notes.length > 1;
+  const poly = () => lesson.steps.some(s=>s.notes.length>1);
   const pressed = () => [...new Set([...held.values()].map(v=>v.note))].sort((a,b)=>a-b);
-  const bestKey = () => 'piano:'+lesson.id;
+  const bestKey = () => 'piano:'+lesson.id+(hand.value==='right'?'':':'+hand.value);
   // One playable keyboard. In detail view a second, fixed overview is a
   // range picker only, so exploring the keyboard never counts as a mistake.
   const overview = el('map'), frame = el('window'), detail = el('detail');
@@ -228,10 +232,10 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   }
   function render(force=false) {
     const now = target(), index = demo?.index ?? run.index, total = lesson.steps.length;
-    const best = progress.best(bestKey());
+    const best = progress.best(phase || finishedTimed ? timedKey() : bestKey());
     el('caption').textContent = demo ? 'กำลังเล่นตัวอย่าง' : free() ? 'เล่นอิสระ' : now ? 'กดตามคีย์สีทอง' : 'จบบทฝึก';
     el('step').textContent = free() ? '88 คีย์' : Math.min(index+1,total)+' / '+total;
-    el('best').textContent = free() ? 'A0 – C8' : best ? 'ดีที่สุด '+best.acc+'%' : 'ถูกครั้งแรก '+(run.index-run.misses);
+    el('best').textContent = free() ? 'A0 – C8' : best && sectionIndex()===-1 ? 'ดีที่สุด '+best.acc+'%' : 'ถูกครั้งแรก '+(run.index-run.misses);
     el('track').hidden = free();
     el('track').firstChild.style.width = (total ? index/total*100 : 0)+'%';
     el('goal').textContent = now ? names(now.notes) : run.score+'%';
@@ -240,6 +244,9 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       const n = now.notes[0];
       const label = describe(n)+(white(n) ? ' '+white(n) : '');
       el('goal').textContent += '  '+(chordName(now.notes) || (now.notes.length === 1 ? label : ''));
+      if (now.notes.length===2 && (hand.value==='both' || lesson.id==='both')) {
+        el('goal').textContent='ซ้าย '+names([n])+' · ขวา '+names([now.notes[1]]);
+      }
       if (now.finger) el('goal').textContent += '  ·  นิ้ว '+now.finger;
       follow(now.notes,force);
     }
@@ -247,7 +254,8 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     el('mic').disabled = poly() || !!demo;
     el('demo').textContent = demo ? '■ หยุดฟัง' : '▶ ฟังตัวอย่าง';
     el('demo').disabled = !!unsub || askingMic;
-    el('notes').textContent = lesson.info + (poly() ? ' · ไมค์ใช้ได้เฉพาะโน้ตเดี่ยว' : '');
+    el('notes').textContent = (hand.hidden ? '' : hand.value==='left' ? 'กดเบสที่ต้นห้อง · ' : hand.value==='both' ? 'กดเบสพร้อมทำนองที่ต้นห้อง · ' : 'เล่นทำนองมือขวา · ')+lesson.info + (poly() ? ' · ไมค์ใช้ได้เฉพาะโน้ตเดี่ยว' : '');
+    controls();
     el('credit').textContent = lesson.credit || '';
     drawGuide();
     paint();
@@ -272,23 +280,23 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     paint();
   }
   function press(id, note, velocity, channel) {
-    if (!active || demo || document.hidden) return;
+    if (!active || !inRoom() || pending || demo || document.hidden) return;
     if (held.has(id)) release(id);
     sustained.get(id)?.(); sustained.delete(id);
     const playSound = id !== 'mic' && !unsub && !askingMic && (channel == null || el('monitor').checked);
     if (playSound && held.size >= 24) release(held.keys().next().value);
-    const key = {note, channel, stop:playSound ? sound(note,velocity) : null};
+    const key = {note, channel, attack:phase ? getCtx().currentTime : null, stop:playSound ? sound(note,velocity) : null};
     held.set(id,key);
-    const result = run.play(note,pressed());
+    const result = checkNote(note);
     key.wrong = result === 'miss';
     lastActivity = performance.now();
     el('played').textContent = names(pressed()) + (channel != null && !poly() ? ' · แรง '+velocity : '');
     if (result === 'done') {
-      progress.record(bestKey(),run.score);
-      hint('ถูกครั้งแรก '+(run.index-run.misses)+' จาก '+run.index+' ขั้น','ok');
-      render();
+      finish();
+    } else if (result === 'early') {
+      hint('เร็วไป รออีกนิด','bad'); paint();
     } else if (result === 'hit') {
-      hint('ถูกแล้ว ✓','ok');
+      hint(phase ? 'ตรงจังหวะ ✓' : 'ถูกแล้ว ✓','ok');
       render();
     } else {
       if (result === 'partial') hint('กดค้างแล้วเติมเสียงที่เหลือ');
@@ -327,13 +335,158 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     addOverviewKey(n,k);
   }
   placeKeyboard();
+  let source = lesson, sections = [], phase = null, repeat = false, repeatTimer;
+  let errors = [], turns = 0, pending = false, finishedTimed = false;
+  const studio = initStudio(openLesson);
+  const hand = el('hand'), part = el('section'), speed = el('speed');
+  const sectionIndex = () => Number(part.value || -1);
+  const timedKey = () => bestKey()+':timed';
+  const inRoom = () => !el('room').hidden;
+  const activeMode = () => phase ? 'จับจังหวะ' : 'รอกดถูก';
+  const controls = () => {
+    const busy = !!demo || !!phase;
+    speed.disabled = busy;
+    el('timed').disabled = !!demo || !!unsub || askingMic;
+    el('timed').textContent = phase ? '■ หยุด' : 'จับจังหวะ';
+    el('timed').setAttribute('aria-pressed',String(!!phase));
+    el('loop').setAttribute('aria-pressed',String(repeat));
+    el('demo').disabled = !!unsub || askingMic || !!phase;
+    el('mic').disabled = poly() || busy;
+    el('midi').disabled = !supported || !!phase;
+    el('session').hidden = free();
+  };
+  function cancelRepeat() {
+    clearTimeout(repeatTimer);
+    repeatTimer = null;
+  }
+  function stopClock() {
+    if (!phase) return;
+    clearInterval(phase.timer);
+    phase.sounds.forEach(node=>{try{node.stop()}catch{}});
+    phase = null;
+    el('pulse').hidden=true;
+    if (!unsub) keepAwake(false);
+  }
+  function markError(kind) {
+    if (!errors.some(e=>e.i===run.index)) errors.push({i:run.index,kind,notes:run.current.notes});
+  }
+  function finish() {
+    const timed = finishedTimed = !!phase;
+    const start = sections[sectionIndex()]?.start || 0;
+    const wrong = errors[0];
+    const mode = activeMode();
+    const full = sectionIndex()===-1;
+    const score = run.score;
+    const missed = errors.filter(e=>e.kind==='time').length;
+    const selected = hand.hidden ? '' : hand.selectedOptions[0].textContent+' · ';
+    const title = studio.byId(source.id)?.title || source.title;
+    const detail = selected+(full?'ทั้งบท':part.selectedOptions[0].textContent)+' · '+mode+(timed?' · '+speed.value+' BPM':'');
+    const suggestion = wrong ? 'ทบทวนขั้นที่ '+(start+wrong.i+1)+' ('+names(wrong.notes)+') '+(wrong.kind==='time'?'ลองลดความเร็วลง 10 BPM':'ลองฟังตัวอย่างแล้วเล่นช้า ๆ') :
+      timed ? 'ครบทุกจังหวะ ลองเพิ่มความเร็วอีก 5 BPM' : 'กดถูกทุกขั้น ลองฝึกแบบจับจังหวะ';
+    if (full) progress.record(timed ? timedKey() : bestKey(),score);
+    studio.record({id:source.id,title,detail,score,suggestion,hand:hand.value,section:sectionIndex(),bpm:Number(speed.value)});
+    turns++;
+    stopClock();
+    hint('ถูก '+(run.index-run.misses)+' จาก '+run.index+' ขั้น',score>=80?'ok':'');
+    render();
+    el('summary').textContent = 'รอบ '+turns+' · '+mode+' '+score+'%'+(timed?' · พลาดจังหวะ '+missed+' ขั้น':'');
+    el('advice').textContent = suggestion;
+    const weak = wrong ? sections.findIndex(s=>s.start<=wrong.i+start && s.end>wrong.i+start) : -1;
+    const review=el('review');
+    review.textContent = weak>=0?'ซ้อมท่อน '+(weak+1):'ซ้อมอีกครั้ง';
+    review.onclick = () => {
+      if (weak>=0) part.value=String(weak);
+      if (wrong?.kind==='time') {speed.value=Number(speed.value)-10;speed.oninput()}
+      applyPart();
+    };
+    const next=studio.next();
+    const another=el('next-lesson');
+    another.hidden=!next || next===lesson.id;
+    another.onclick=()=>openLesson(next);
+    el('feedback').hidden=repeat;
+    if (!repeat) el('feedback').scrollIntoView({block:'nearest'});
+    if (repeat) {
+      hint('รอบ '+turns+' · '+score+'% · เตรียมวนซ้ำ');
+      repeatTimer=setTimeout(()=>{
+        if (active && inRoom() && repeat && !document.hidden) timed ? startClock() : reset();
+      },1250);
+    }
+  }
+  function expire(time) {
+    while (phase && run.current && time > phase.grid[run.index].close) {
+      markError('time');
+      run.misses++; run.index++; run.retry=false;
+      if (!run.current) return finish();
+      render();
+      hint('เลยจังหวะ · ไปตัวถัดไป','bad');
+    }
+  }
+  function tickClock() {
+    if (!phase) return;
+    const t=getCtx().currentTime;
+    expire(t);
+    if (!phase) return;
+    const {unit,start,meter,grid}=phase;
+    while (phase.next*unit+start<t+0.12) {
+      const at=phase.next*unit+start;
+      if (at<=grid.at(-1).close && at>=t-0.03) {
+        const sound=practiceClick(at,phase.next%meter===0,0.44);
+        phase.sounds.add(sound);
+        sound.onended=()=>phase?.sounds.delete(sound);
+      }
+      phase.next++;
+    }
+    const beat=(t-start)/unit, whole=Math.floor(beat);
+    const label=beat<0?'นับนำ '+Math.min(meter,-whole):'จังหวะ '+(whole%meter+1)+' / '+meter;
+    el('pulse').lastElementChild.textContent=label+' · '+speed.value+' BPM';
+    el('pulse').firstElementChild.style.transform='scaleX('+(beat-whole)+')';
+  }
+  function startClock() {
+    if (unsub || askingMic || free()) return;
+    const c=unlockAudio();
+    reset();
+    const meter=lesson.meter || 4, unit=60/Number(speed.value);
+    const start=c.currentTime+0.09+meter*unit;
+    phase={unit,start,meter,next:-meter,grid:timeGrid(lesson.steps,Number(speed.value),start),sounds:new Set()};
+    el('pulse').hidden=false;
+    keepAwake(true);
+    hint('นับนำ '+meter+' จังหวะ แล้วกดตามเสียงเคาะ');
+    phase.timer=setInterval(tickClock,20);
+    render();
+    tickClock();
+  }
+  function checkNote(note) {
+    if (phase) {
+      const now=getCtx().currentTime;
+      expire(now);
+      if (!phase) return 'idle';
+      const slot=phase.grid[run.index];
+      if (now < slot.open) {
+        if (now >= phase.start) {run.retry=true; markError('time')}
+        return 'early';
+      }
+    }
+    // In timed mode, holding a note from the count-in cannot satisfy a later chord.
+    const down = phase && run.current.notes.length>1
+      ? [...held.values()].filter(k=>!run.current.notes.includes(k.note) || k.attack>=phase.grid[run.index].open).map(k=>k.note)
+      : pressed();
+    const result=run.play(note,down);
+    if (result==='miss') markError('pitch');
+    return result;
+  }
   function initialHint() {
-    hint(unsub ? 'เล่นทีละตัว เว้นเสียงก่อนกดซ้ำ' : poly() ? 'กดคีย์สีทองพร้อมกัน' : 'กดให้ถูกเพื่อไปตัวถัดไป');
+    hint(unsub ? 'เล่นทีละตัว เว้นเสียงก่อนกดซ้ำ' : run.current?.notes.length>1 ? 'กดคีย์สีทองพร้อมกัน' : 'กดให้ถูกเพื่อไปตัวถัดไป');
   }
   function reset() {
-    stopDemo();
+    cancelRepeat(); stopClock(); stopDemo();
     run = new Practice(lesson.steps);
+    errors=[];
+    finishedTimed=false;
+    // Fit even the widest two-hand interval in the mobile detail keyboard.
+    const span = Math.max(1,...lesson.steps.map(s=>step(s.notes.at(-1))-step(s.notes[0])+1));
+    keyboard.style.setProperty('--span',52/(span+0.6)*100+'%');
     clearKeys();
+    el('feedback').hidden=true;
     el('played').textContent = '';
     initialHint();
     render();
@@ -342,30 +495,70 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     follow(target()?.notes || []);
     range();
   }
-  el('reset').onclick = reset;
-  picker.onchange = async () => {
-    const id = picker.value, request = ++loadTicket;
-    stopDemo();
-    let next = lessons.find(l=>l.id===id);
+  function applyPart() {
+    stopClock(); cancelRepeat(); stopDemo();
+    const all=forHand(source,hand.value), section=sections[sectionIndex()];
+    lesson=section ? {...all,steps:all.steps.slice(section.start,section.end)} : all;
+    if (poly() && (unsub || askingMic)) stopMic();
+    turns=0; reset();
+  }
+  function setupParts(selected=-1) {
+    const all=forHand(source,hand.value);
+    sections=phrases(all.steps);
+    part.replaceChildren(new Option('ทั้งบท','-1'),...sections.map((s,i)=>new Option(s.title,String(i))));
+    part.hidden=!sections.length;
+    if (sections[selected]) part.value=String(selected);
+    applyPart();
+  }
+  async function openLesson(id,previous={}) {
+    const request=++loadTicket;
+    if (phase) reset();
+    stopDemo(); cancelRepeat();
+    pending = true;
+    el('error').textContent='';
+    let next=lessons.find(l=>l.id===id) || pieces.find(l=>l.id===id);
     if (!next) {
-      hint('กำลังเปิดเพลง…');
+      if (inRoom()) hint('กำลังเปิดเพลง…');
+      else el('error').textContent='กำลังเปิดเพลง…';
       try {
-        const song = await library.find(e => e.key === id).load();
-        next = melody(id,song);
+        const song=await library.find(e=>e.key===id).load();
+        next={...melody(id,song),title:song.title,meter:song.beats || 4};
       } catch {
-        if (request === loadTicket) { picker.value = lesson.id; hint('เปิดเพลงไม่ได้ ลองเชื่อมต่ออินเทอร์เน็ตอีกครั้ง','bad'); }
+        if (request===loadTicket) {
+          pending=false; picker.value=lesson.id;
+          const msg='เปิดเพลงไม่ได้ ลองเชื่อมต่ออินเทอร์เน็ตแล้วเลือกเพลงอีกครั้ง';
+          el('error').textContent=msg;
+          if (inRoom()) {render();hint(msg,'bad')}
+        }
         return;
       }
     }
-    if (request !== loadTicket) return;
-    lesson = next;
-    if (poly()) stopMic();
-    el('speed').value = lesson.bpm;
-    el('speed').oninput();
-    reset();
+    if (request!==loadTicket) return;
+    pending=false;
+    el('error').textContent='';
+    studio.open(id);
+    source=next;
+    picker.value=id;
+    repeat=false;
+    hand.hidden=!next.steps[0]?.bass;
+    hand.value=!hand.hidden && ['left','both'].includes(previous.hand) ? previous.hand : 'right';
+    speed.value=previous.bpm || next.bpm;
+    speed.oninput();
+    setupParts(previous.section);
+  }
+  el('home').onclick=()=>{suspend();studio.show()};
+  el('timed').onclick=()=>phase ? reset() : startClock();
+  el('loop').onclick=()=>{
+    repeat=!repeat;
+    if ((!repeat && repeatTimer) || (repeat && !run.current && !demo)) reset();
+    controls();
   };
-  el('speed').oninput = () => { el('tempo').textContent = el('speed').value+' BPM'; };
-  el('speed').oninput();
+  el('reset').onclick=reset;
+  hand.onchange=()=>setupParts(sectionIndex());
+  part.onchange=applyPart;
+  picker.onchange=()=>openLesson(picker.value);
+  speed.oninput=()=>{el('tempo').textContent=speed.value+' BPM'};
+  speed.oninput();
   function stopDemo() {
     if (!demo) return;
     clearTimeout(demo.timer);
@@ -378,7 +571,10 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   function advanceDemo() {
     demo.stops.forEach(stop=>stop());
     clearTimeout(demo.release);
-    if (++demo.index >= lesson.steps.length) return stopDemo();
+    if (++demo.index >= lesson.steps.length) {
+      if (!repeat) return stopDemo();
+      demo.index = 0;
+    }
     const item = target(), beatMs = 60000/Number(el('speed').value);
     render();
     demo.stops = item.notes.map(n=>sound(n));
@@ -386,7 +582,8 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       demo.stops.forEach(stop=>stop());
       demo.stops = [];
     }, Math.min(item.duration || item.beats,item.beats)*beatMs*0.9);
-    demo.timer = setTimeout(advanceDemo, item.beats*beatMs);
+    demo.due+=item.beats*beatMs;
+    demo.timer = setTimeout(advanceDemo, Math.max(0,demo.due-performance.now()));
   }
   el('demo').onclick = () => {
     if (demo) return stopDemo();
@@ -394,7 +591,8 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     clearKeys();
     el('played').textContent = '';
     hint('ฟังแล้วลองเล่นตาม');
-    demo = {index:-1, stops:[]};
+    cancelRepeat();
+    demo = {index:-1, stops:[], due:performance.now()};
     advanceDemo();
   };
 
@@ -416,6 +614,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     render();
   }
   el('mic').onclick = async () => {
+    cancelRepeat();
     if (unsub || askingMic) { stopMic(); initialHint(); return; }
     disconnect();
     unlockAudio();
@@ -437,7 +636,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       clearTimeout(micTimer);
       micTimer = setTimeout(()=>release('mic'),240);
     });
-    status('กำลังฟังโน้ตเดี่ยวผ่านไมค์ · ปิดไมค์ก่อนฟังตัวอย่าง',true);
+    status('กำลังฟังโน้ตเดี่ยวผ่านไมค์ · ปิดไมค์ก่อนฟังตัวอย่างหรือจับจังหวะ',true);
     el('mic').textContent = 'ปิดไมค์';
     el('mic').setAttribute('aria-pressed','true');
     keepAwake(true);
@@ -445,7 +644,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     render();
   };
   function receive(event) {
-    if (!active || document.hidden || demo || event.currentTarget !== input) return;
+    if (!active || document.hidden || !inRoom() || demo || event.currentTarget !== input) return;
     const msg = midiEvent(event.data);
     if (!msg) return;
     const {channel, note, velocity} = msg, id = 'm'+channel+':'+note;
@@ -463,6 +662,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     }
   }
   function detach() {
+    if (input && phase) reset();
     if (input) {
       input.onmidimessage = null;
       input.close().catch(()=>{});
@@ -511,6 +711,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     status(standby);
   }
   el('midi').onclick = async () => {
+    cancelRepeat();
     if (access || waiting) return disconnect();
     stopDemo(); stopMic(); initialHint();
     unlockAudio();
@@ -537,20 +738,23 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     }
   };
   function suspend() {
-    ++loadTicket;
+    ++loadTicket; pending=false;
+    if (phase) reset();
+    stopClock(); cancelRepeat();
     picker.value = lesson.id;
     stopDemo(); stopMic(); disconnect();
     lastActivity = -Infinity;
     initialHint();
   }
   window.addEventListener('blur',()=>{ if (active) clearKeys(); });
-  const resize = () => { if (active) { drawGuide(); follow(target()?.notes || []); range(); } };
+  const resize = () => { if (active && inRoom()) { drawGuide(); follow(target()?.notes || []); range(); } };
   window.addEventListener('resize',resize);
   return {
     setLibrary, suspend,
     enter() {
       if (active) return;
       active = true;
+      if (!inRoom()) { studio.show(); return; }
       initialHint(); render();
       centerOn(target()?.notes[0] || 60);
       if (run.index === 0 && ['five','left'].includes(lesson.id)) centerOn(lesson.steps[2].notes[0]);
