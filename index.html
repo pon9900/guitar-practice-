@@ -277,6 +277,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
 .tag.thai{background:#314a3d;color:#b5e7c9}
 </style>
 <link rel="stylesheet" href="piano.css">
+<link rel="stylesheet" href="control.css">
 <link rel="stylesheet" href="studio.css">
 </head>
 <body>
@@ -352,6 +353,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
       <header class="p-row">
         <button id="p-home" class="btn">‹ ห้องซ้อม</button>
         <div class="p-inputs">
+          <button class="btn" id="p-control">ควบคุม</button>
           <button class="btn" id="p-mic" aria-pressed="false">ใช้ไมค์</button>
           <button class="btn pri" id="p-midi" aria-pressed="false">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M6 13v-2m2-2V7m4 1V6m4 3V7m2 6v-2m-8 11v-4h4v4"/></svg>
@@ -412,7 +414,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
         </div>
         <div id="p-pulse" hidden><i></i><span></span></div>
         <div id="p-feedback" hidden>
-          <b id="p-summary"></b><span id="p-advice"></span>
+          <b id="p-summary"></b><span id="p-advice"></span><div id="p-report" class="pt"></div>
           <div><button id="p-review"></button><button id="p-next-lesson">บทแนะนำถัดไป ›</button></div>
         </div>
       </div>

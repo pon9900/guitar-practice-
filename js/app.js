@@ -1223,7 +1223,7 @@ function suspendPractice() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) suspendPractice(); else lastIdleDraw = -Infinity; });
 window.addEventListener('pagehide', suspendPractice);
 loadLibrary();
-if (['?update=09','?update=10','?update=11','?update=12','?update=13'].includes(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+if (['?update=09','?update=10','?update=11','?update=12','?update=13','?update=15'].includes(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 if (location.hash === '#piano' || (!location.hash && LS.get('instrument') === 'piano')) show('piano');
 else if (location.hash === '#guitar') selectInstrument('guitar');
 window.addEventListener('hashchange', () => {

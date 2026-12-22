@@ -1,6 +1,7 @@
 import { course, pieces } from './piano-course.js';
 import { lessons } from './piano-core.js';
 import * as progress from './progress.js';
+import { rounds, trend } from './piano-tutor.js';
 
 const $ = id => document.getElementById('p-'+id);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -82,6 +83,16 @@ export function initStudio(play) {
     $('list').innerHTML=songs.map((s,i)=>row(s.id,i,true)).join('') ||
       '<p class="ps-empty">ยังไม่มีเพลงในตัวเลือกนี้ <button data-clear>แสดงทั้งหมด</button></p>';
   }
+  // Compare recent rounds with the ones before them, per kind of measurement.
+  function growth(){
+    const all=rounds();
+    const cell=(title,t,unit,better,explain)=>`<div><small>${title}</small><b>${t.now}${unit}</b><small>ก่อนหน้า ${t.before}${unit} · ${Math.abs(t.now-t.before)<2?'ทรงตัว':(t.now>t.before)===better?'ดีขึ้น ↗':'ลองทบทวน'}<br>${explain}</small></div>`;
+    const cells=[['ความแม่น',trend(all,r=>r.score),'%',true,'คะแนนรวม'],
+      ['จังหวะแกว่ง',trend(all,r=>r.timing?.steady),' ms',false,'ยิ่งน้อยยิ่งนิ่ง'],
+      ['แรงกดแกว่ง',trend(all,r=>r.touch?.flat?undefined:r.touch?.spread),'',false,'ยิ่งน้อยยิ่งสม่ำเสมอ']].filter(c=>c[1]);
+    return `<div class="ps-head"><h2>พัฒนาการเปียโน</h2><small>รอบล่าสุดเทียบกับก่อนหน้า</small></div>`+
+      (cells.length?`<div class="pt-grid">${cells.map(c=>cell(...c)).join('')}</div>`:`<p class="ps-empty">ซ้อมจบอีก ${Math.max(1,6-all.length)} รอบเพื่อเริ่มดูแนวโน้ม</p>`);
+  }
   function stats(){
     const history=data.recent;
     const week=progress.week(), max=Math.max(progress.goal(), ...week.map(d=>d.min));
@@ -89,6 +100,7 @@ export function initStudio(play) {
     $('stats').innerHTML=`
       <div class="ps-head"><h2>7 วันล่าสุด</h2><small>เวลารวมกีตาร์และเปียโน</small></div>
       <div class="ps-chart">${week.map(d=>`<div><b>${d.min} น.</b><i style="height:${Math.max(2,d.min/max*80)}px"></i><span>${['อา','จ','อ','พ','พฤ','ศ','ส'][d.wd]}</span></div>`).join('')}</div>
+      ${growth()}
       <div class="ps-head"><h2>รอบซ้อมเปียโน</h2><small>ล่าสุด ${history.length} รอบ</small></div>
       ${last?'<p class="ps-tip">'+esc(last.suggestion)+'</p>':''}
       ${history.map((r,i)=>`<button class="ps-history" data-history="${i}" data-start="${esc(r.id)}">

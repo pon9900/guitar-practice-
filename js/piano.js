@@ -5,6 +5,8 @@ import { initStudio } from './piano-studio.js';
 import { unlockAudio, getCtx, mic, practiceClick } from './audio.js';
 import { noteName, midiToFreq } from './music.js';
 import * as progress from './progress.js';
+import { initControl } from './piano-control.js';
+import { analyze, keep, tipText } from './piano-tutor.js';
 import { lessons, Practice, melody, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js';
 
 const names = notes => notes.map(n => noteName(n).replace('#','♯')).join(' · ');
@@ -269,6 +271,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     const key = held.get(id);
     if (!key) return;
     held.delete(id);
+    if (id !== 'mic' && key.channel == null) control.touch(key.note,0,false);
     if (key.stop && pedals.has(key.channel)) sustained.set(id,key.stop);
     else key.stop?.();
     paint();
@@ -289,6 +292,14 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     const key = {note, channel, attack:phase ? getCtx().currentTime : null, stop:playSound ? sound(note,velocity) : null};
     held.set(id,key);
     const result = checkNote(note);
+    if (!free() && ['hit','done','partial','miss'].includes(result) && attempts.length < 2000) {
+      // A completed step has already advanced the index.
+      const complete = result==='hit' || result==='done', i = run.index-(complete ? 1:0), want = lesson.steps[i]?.notes;
+      attempts.push({note,result,want,velocity:channel != null ? velocity : undefined,
+        hand:want?.length===2 && hand.value==='both' ? (note===want[0]?'left':'right') : undefined,
+        off:complete && phase ? Math.round((key.attack-phase.grid[i].at)*1000) : undefined});
+    }
+    if (id !== 'mic' && channel == null) control.touch(note,velocity || 88,true);
     key.wrong = result === 'miss';
     lastActivity = performance.now();
     el('played').textContent = names(pressed()) + (channel != null && !poly() ? ' · แรง '+velocity : '');
@@ -337,7 +348,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   }
   placeKeyboard();
   let source = lesson, sections = [], phase = null, repeat = false, repeatTimer;
-  let errors = [], turns = 0, pending = false, finishedTimed = false;
+  let errors = [], attempts = [], turns = 0, pending = false, finishedTimed = false;
   const studio = initStudio(openLesson);
   const hand = el('hand'), part = el('section'), speed = el('speed');
   const sectionIndex = () => Number(part.value || -1);
@@ -390,6 +401,8 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     const detail = selected+(full?'ทั้งบท':part.selectedOptions[0].textContent)+' · '+mode+(timed?' · '+speed.value+' BPM':'');
     const suggestion = wrong ? 'ทบทวนขั้นที่ '+(start+wrong.i+1)+' ('+names(wrong.notes)+') '+(wrong.kind==='time'?'ลองลดความเร็วลง 10 BPM':'ลองฟังตัวอย่างแล้วเล่นช้า ๆ') :
       timed ? 'ครบทุกจังหวะ ลองเพิ่มความเร็วอีก 5 BPM' : 'กดถูกทุกขั้น ลองฝึกแบบจับจังหวะ';
+    const report = analyze(attempts,{steps:run.index,score,missed,both:hand.value==='both'});
+    keep({id:source.id,date:Date.now(),timed,bpm:Number(speed.value),score,wrong:report.wrong,timing:report.timing,touch:report.touch});
     if (full) progress.record(timed ? timedKey() : bestKey(),score);
     studio.record({id:source.id,title,detail,score,suggestion,hand:hand.value,section:sectionIndex(),bpm:Number(speed.value)});
     turns++;
@@ -398,6 +411,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     render();
     el('summary').textContent = 'รอบ '+turns+' · '+mode+' '+score+'%'+(timed?' · พลาดจังหวะ '+missed+' ขั้น':'');
     el('advice').textContent = suggestion;
+    showReport(report);
     const weak = wrong ? sections.findIndex(s=>s.start<=wrong.i+start && s.end>wrong.i+start) : -1;
     const review=el('review');
     review.textContent = weak>=0?'ซ้อมท่อน '+(weak+1):'ซ้อมอีกครั้ง';
@@ -418,6 +432,15 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
         if (active && inRoom() && repeat && !document.hidden) timed ? startClock() : reset();
       },1250);
     }
+  }
+  function showReport(r) {
+    const box=el('report'), cells=[['โน้ตผิด',r.wrong+' ครั้ง']];
+    if (r.timing) cells.push(['ความนิ่งของจังหวะ','±'+r.timing.steady+' ms'],['เทียบเสียงเคาะ',Math.abs(r.timing.bias)<15?'ตรง':(r.timing.bias>0?'ช้า ':'เร็ว ')+Math.abs(r.timing.bias)+' ms']);
+    if (r.touch) cells.push(['แรงกดเฉลี่ย',r.touch.avg+' ± '+r.touch.spread]);
+    if (r.touch?.hands) cells.push(['แรง ซ้าย / ขวา',r.touch.hands.join(' / ')]);
+    box.innerHTML='<div class="pt-grid">'+cells.map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')+'</div>'+
+      (r.weak.length?'<div>จุดที่พลาด: '+r.weak.map(w=>names(w.notes)+' (กด '+names([w.played])+' '+w.n+' ครั้ง)').join(', ')+'</div>':'')+
+      '<ul>'+r.tips.map(t=>'<li>'+tipText[t]+'</li>').join('')+'</ul>';
   }
   function expire(time) {
     while (phase && run.current && time > phase.grid[run.index].close) {
@@ -451,6 +474,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   function startClock() {
     if (unsub || askingMic || free()) return;
     if (scanning) refreshPorts();
+    control.stopDrums();
     const c=unlockAudio();
     reset();
     const meter=lesson.meter || 4, unit=60/Number(speed.value);
@@ -488,7 +512,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   function reset() {
     cancelRepeat(); stopClock(); stopDemo();
     run = new Practice(lesson.steps);
-    errors=[];
+    errors=[]; attempts=[];
     finishedTimed=false;
     // Fit even the widest two-hand interval in the mobile detail keyboard.
     const span = Math.max(1,...lesson.steps.map(s=>step(s.notes.at(-1))-step(s.notes[0])+1));
@@ -553,6 +577,11 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     speed.value=previous.bpm || next.bpm;
     speed.oninput();
     setupParts(previous.section);
+    const preset=await control.lesson(id);
+    if (request===loadTicket && preset) {
+      if (previous.bpm) {speed.value=previous.bpm;speed.oninput()}
+      hint('พรีเซ็ต “'+preset.name+'” พร้อม'+(preset.hand.length?' · บนเครื่อง: '+preset.hand[0]:''),'ok');
+    }
   }
   el('home').onclick=()=>{suspend(link.receiving);studio.show()};
   el('timed').onclick=()=>phase ? reset() : startClock();
@@ -585,7 +614,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     }
     const item = target(), beatMs = 60000/Number(el('speed').value);
     render();
-    demo.stops = item.notes.map(n=>sound(n));
+    demo.stops = item.notes.map(n=>control.speak(n) || sound(n));
     demo.release = setTimeout(()=>{
       demo.stops.forEach(stop=>stop());
       demo.stops = [];
@@ -596,6 +625,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   el('demo').onclick = () => {
     if (demo) return stopDemo();
     if (scanning) refreshPorts();
+    control.stopDrums();
     unlockAudio();
     clearKeys();
     el('played').textContent = '';
@@ -683,6 +713,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
         el('midi').setAttribute('aria-pressed','false');
       }
       heardMidi=false;
+      control.connection();
       status(reason || (input?'หยุดส่งแล้ว · ใช้ MIDI บนเครื่องนี้':standby()));
       controls();
     },
@@ -691,7 +722,8 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   el('hub-disconnect').onclick=()=>link.close();
   el('send').onclick=()=>{if(input)link.open(true)};
   function handleMidi(data) {
-    hwLog('RX',data);
+    // While the control center is open, keys are for testing, not for the lesson.
+    if (control.receive(data)) return;
     const msg = midiEvent(data);
     if (!msg) return;
     const {channel, note, velocity} = msg, id = 'm'+channel+':'+note;
@@ -718,41 +750,15 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       }
     }
   }
-  // Hardware diagnostics: explicit output selection, no arbitrary SysEx writes.
-  const hw=document.createElement('details');
-  hw.className='card';
-  hw.innerHTML='<summary>ควบคุมเปียโน / MIDI Diagnostics</summary><p class="hint">เลือกพอร์ตขาออกจริงใน Connection Panel ก่อนส่งคำสั่ง ผลขึ้นกับรุ่นเปียโน</p><label><input type="checkbox" id="hw-sysex"> ขอสิทธิ์ SysEx (เชื่อม MIDI ใหม่)</label><div class="opt"><label for="hw-out">MIDI Output</label><select id="hw-out"></select></div><div class="opt"><label for="hw-tone">Tone (GM 0–127)</label><select id="hw-tone"></select></div><div class="opt"><label for="hw-volume">Volume CC7</label><input id="hw-volume" type="range" min="0" max="127" value="80"></div><div class="row"><button class="btn" id="hw-apply">ส่ง Tone / Volume</button><button class="btn" id="hw-id">อ่าน Identity</button><button class="btn" id="hw-clear">ล้าง log</button></div><p id="hw-status" role="status"></p><pre id="hw-log" style="max-height:160px;overflow:auto;white-space:pre-wrap;font-size:12px"></pre>';
-  el('devices').after(hw);
-  const h=id=>hw.querySelector('#hw-'+id);
-  const names=['Acoustic Grand Piano','Bright Piano','Electric Grand','Honky-tonk','Rhodes','Chorused Piano','Harpsichord','Clavinet'];
-  for(let i=0;i<128;i++) h('tone').add(new Option('T'+String(i).padStart(3,'0')+' '+(names[i]||'GM '+i),String(i)));
-  let outputs=[];
-  function hwLog(direction,bytes){
-    if(!hw.open)return;
-    const line=direction+' '+Array.from(bytes,b=>Number(b).toString(16).padStart(2,'0').toUpperCase()).join(' ');
-    h('log').textContent=(line+'\n'+h('log').textContent).split('\n').slice(0,60).join('\n');
-  }
-  function hwRefresh(){
-    const old=h('out').value;
-    outputs=access?.outputs?.values ? Array.from(access.outputs.values()).filter(p=>p.state!=='disconnected'):[];
-    h('out').replaceChildren(new Option('เลือกพอร์ตขาออก',''),...outputs.map((p,i)=>new Option(p.name||'Output '+i,String(i))));
-    if(old!=='' && Number(old)<outputs.length) h('out').value=old;
-    h('status').textContent=outputs.length+' output · SysEx '+(access?.sysexEnabled?'ON':'OFF');
-  }
-  async function hwSend(messages){
-    const p=h('out').value===''?null:outputs[Number(h('out').value)];
-    if(!access||!p||p.state==='disconnected')return h('status').textContent='กรุณาเชื่อม MIDI และเลือกพอร์ตขาออก';
-    const current=access;
-    try{
-      await p.open?.();
-      if(access!==current)return;
-      for(const bytes of messages){p.send(bytes);hwLog('TX',bytes)}
-      h('status').textContent='ส่งคำสั่งแล้ว · ยังไม่ยืนยันว่าเปียโนรองรับ';
-    }catch(e){h('status').textContent='ส่งไม่ได้: '+e.message}
-  }
-  h('apply').onclick=()=>hwSend([[0xC0,Number(h('tone').value)],[0xB0,7,Number(h('volume').value)]]);
-  h('id').onclick=()=>{if(!access?.sysexEnabled)return h('status').textContent='เปิด SysEx แล้วเชื่อม MIDI ใหม่';hwSend([[0xF0,0x7E,0x7F,0x06,0x01,0xF7]])};
-  h('clear').onclick=()=>{h('log').textContent=''};
+  const control=initControl({
+    access:()=>access, inputName:()=>input?.name || (input ? 'MIDI' : ''), getCtx, unlockAudio, sound,
+    connect:()=>connect(false), reconnect:()=>{disconnect();connect(false)},
+    linkState:()=>link.receiving ? 'receive' : link.sending ? 'send' : '',
+    lesson:()=>({id:source.id,title:source.title}),
+    setSpeed:v=>{if(!phase && !demo){speed.value=v;speed.oninput()}},
+    onOpen:()=>{if(phase)reset();stopDemo();cancelRepeat();clearKeys()}, onClose:()=>{clearKeys();render()}
+  });
+  el('control').onclick=()=>control.show();
   let ports=[], pinned=false, scanning=false, scanTimer, portGeneration=0;
   const probes=new Map();
   const routeHint='ใน Web MIDI Connect ให้เปิด ⇆ → Connection Panel เลือกเปียโนเป็นขาเข้าเว็บ แล้วกดค้นหาใหม่';
@@ -833,6 +839,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     Promise.resolve().then(()=>port.open?.()).then(()=>{
       if (input!==port || portGeneration!==generation) return;
       listen(port);
+      control.refresh();
       if (timeout && ports.some(inputRank)) status('ยังไม่ได้รับโน้ต · ตรวจพอร์ตขาเข้าแล้วลองกด C4');
       else describeInput();
     }).catch(()=>{
@@ -865,12 +872,13 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   el('monitor').onchange = () => { clearKeys(); if (el('monitor').checked) unlockAudio(); };
   function disconnect() {
     ++ticket;
+    control.release();
     link.close();
     ports=[]; pinned=false;
     if (access) access.onstatechange = null;
     access = null; waiting = false;
-    hwRefresh();
     detach();
+    control.refresh();
     el('devices').hidden = true;
     el('midi').querySelector('span').textContent = 'เชื่อม MIDI';
     el('midi').setAttribute('aria-pressed','false');
@@ -898,18 +906,24 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     const label = el('midi').querySelector('span');
     label.textContent = 'ยกเลิก';
     try {
-      const granted = await navigator.requestMIDIAccess({sysex:h('sysex').checked});
+      let granted;
+      try {granted = await navigator.requestMIDIAccess({sysex:control.sysex})}
+      catch (err) {
+        // SysEx is a separate, stricter permission. Notes still work without it.
+        if (!control.sysex || request!==ticket) throw err;
+        granted = await navigator.requestMIDIAccess({sysex:false});
+      }
       if (!active || request!==ticket || document.hidden) return;
       access = granted;
       waiting = false;
       label.textContent = 'ตัด MIDI';
       el('midi').setAttribute('aria-pressed','true');
       access.onstatechange = e => {
-        hwRefresh();
         if (e?.port?.type!=='output') refreshPorts(false,true);
+        control.refresh();
       };
-      hwRefresh();
       refreshPorts(search);
+      control.refresh();
     } catch (err) {
       if (request!==ticket) return;
       disconnect();
@@ -930,6 +944,8 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
         status('จับคู่กับคอมแล้ว · ลองกด C4 บนเปียโน');
       }
     } else disconnect();
+    control.release();
+    control.hide();
     lastActivity = -Infinity;
     initialHint();
   }
