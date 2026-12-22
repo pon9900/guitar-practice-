@@ -1,5 +1,5 @@
 // MIDI messages as people read them, plus the few commands this app may send.
-import { noteName } from './music.js?v=16';
+import { noteName } from './music.js?v=17';
 
 export const hex = bytes => Array.from(bytes, b => Number(b).toString(16).padStart(2,'0').toUpperCase()).join(' ');
 export const isNoise = bytes => bytes[0] === 0xF8 || bytes[0] === 0xFE;
@@ -80,4 +80,30 @@ export function midiFile(events) {
   body.push(0,0xFF,0x2F,0);
   const n = body.length;
   return new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,n>>>24,(n>>16)&255,(n>>8)&255,n&255,...body]);
+}
+
+// Notes and sustain from a Standard MIDI File, in milliseconds. Drums are skipped.
+export function readMidiFile(b) {
+  const text=(i,n)=>String.fromCharCode(...b.slice(i,i+n)), u32=i=>((b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3])>>>0;
+  if (text(0,4)!=='MThd') throw Error('format');
+  const division=(b[12]<<8)|b[13]; if (!division || division&0x8000) throw Error('timing');
+  const raw=[]; let at=8+u32(4), order=0;
+  while (at+8<=b.length) {
+    const end=Math.min(b.length,at+8+u32(at+4)), track=text(at,4)==='MTrk'; let i=at+8, tick=0, status=0; at=end;
+    const vary=()=>{let v=0,x;do{if(i>=end)throw Error('end');x=b[i++];v=v*128+(x&127)}while(x&128);return v};
+    while (track && i<end) {
+      tick+=vary(); if (b[i]&128) status=b[i++];
+      if (status===0xFF) { const type=b[i++], n=vary(); if (type===0x51) raw.push([tick,order++,'tempo',(b[i]<<16)|(b[i+1]<<8)|b[i+2]]); i+=n; if (type===0x2F) break; }
+      else if (status===0xF0 || status===0xF7) i+=vary();
+      else {
+        const type=status&240, n=type===0xC0||type===0xD0?1:2, m=[status,...b.slice(i,i+n)]; i+=n;
+        if ((status&15)!==9 && (type===0x80 || type===0x90 || (type===0xB0 && m[1]===64)) && (type===0xB0 || (m[1]>=21 && m[1]<=108))) raw.push([tick,order++,'midi',m]);
+      }
+      if (raw.length>40000) throw Error('long');
+    }
+  }
+  raw.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);
+  let last=0, ms=0, tempo=500000; const out=[];
+  for (const [tick,,kind,v] of raw) { ms+=(tick-last)*tempo/division/1000; last=tick; if (kind==='tempo') tempo=v; else out.push({t:Math.round(ms),m:v}); }
+  const first=out.find(e=>(e.m[0]&240)===0x90)?.t||0; return out.map(e=>({t:Math.max(0,e.t-first),m:e.m}));
 }

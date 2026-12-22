@@ -1,13 +1,13 @@
-import { inputList, inputRank, preferredInput } from './midi-inputs.js?v=16';
-import { pianoLink } from './piano-link.js?v=16';
-import { pieces, forHand, phrases, timeGrid } from './piano-course.js?v=16';
-import { initStudio } from './piano-studio.js?v=16';
-import { unlockAudio, getCtx, mic, practiceClick } from './audio.js?v=16';
-import { noteName, midiToFreq } from './music.js?v=16';
-import * as progress from './progress.js?v=16';
-import { initControl } from './piano-control.js?v=16';
-import { analyze, keep, tipText } from './piano-tutor.js?v=16';
-import { lessons, Practice, melody, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js?v=16';
+import { inputList, inputRank, preferredInput } from './midi-inputs.js?v=17';
+import { pianoLink } from './piano-link.js?v=17';
+import { pieces, forHand, phrases, timeGrid } from './piano-course.js?v=17';
+import { initStudio } from './piano-studio.js?v=17';
+import { unlockAudio, getCtx, mic, practiceClick } from './audio.js?v=17';
+import { noteName, midiToFreq } from './music.js?v=17';
+import * as progress from './progress.js?v=17';
+import { initControl } from './piano-control.js?v=17';
+import { analyze, keep, tipText } from './piano-tutor.js?v=17';
+import { lessons, Practice, melody, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js?v=17';
 
 const names = notes => notes.map(n => noteName(n).replace('#','♯')).join(' · ');
 const describe = n => solfege[white(n) || white(n-1)] + (white(n) ? '' : '♯');
@@ -83,7 +83,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   const el = id => document.getElementById('p-'+id);
   // An older saved page may lack newer parts. Add them instead of failing.
   const add = (id,tag,props,place) => { if (!el(id)) place(Object.assign(document.createElement(tag),{id:'p-'+id,...props})); };
-  add('control','button',{className:'btn',textContent:'ควบคุม'},n=>el('mic').before(n));
+  add('control','button',{className:'btn',textContent:'แผงควบคุม'},n=>el('mic').before(n));
   add('report','div',{className:'pt'},n=>el('advice').after(n));
   if (!document.querySelector('link[href^="control.css"]')) document.head.append(Object.assign(document.createElement('link'),{rel:'stylesheet',href:'control.css'}));
   const picker = el('lesson'), viewport = el('viewport'), keyboard = el('keys');
@@ -292,10 +292,21 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     if (!active || !inRoom() || pending || demo || document.hidden) return;
     if (held.has(id)) release(id);
     sustained.get(id)?.(); sustained.delete(id);
-    const playSound = id !== 'mic' && !unsub && !askingMic && (channel == null || el('monitor').checked);
+    const playSound = id !== 'mic' && !unsub && !askingMic;
+    // Teaching mode Ln1: any key plays the next right notes.
+    const assisted = teach === 1 && !phase && !free() && run.current && id !== 'mic';
     if (playSound && held.size >= 24) release(held.keys().next().value);
-    const key = {note, channel, attack:phase ? getCtx().currentTime : null, stop:playSound ? sound(note,velocity) : null};
+    const key = {note, channel, attack:phase ? getCtx().currentTime : null, stop:playSound && !assisted ? control.key(note,velocity,channel != null) : null};
     held.set(id,key);
+    if (assisted) {
+      const stops = run.current.notes.map(n=>control.key(n,velocity,false));
+      key.stop = () => stops.forEach(f=>f?.());
+      helped = true; run.index++;
+      if (channel == null) control.touch(note,velocity || 88,true);
+      lastActivity = performance.now(); el('played').textContent = '';
+      if (!run.current) return finish();
+      hint('ถัดไป กดคีย์ไหนก็ได้','ok'); return render();
+    }
     const result = checkNote(note);
     if (!free() && ['hit','done','partial','miss'].includes(result) && attempts.length < 2000) {
       // A completed step has already advanced the index.
@@ -353,6 +364,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   }
   placeKeyboard();
   let source = lesson, sections = [], phase = null, repeat = false, repeatTimer;
+  let teach = 0, helped = false;
   let errors = [], attempts = [], turns = 0, pending = false, finishedTimed = false;
   const studio = initStudio(openLesson);
   const hand = el('hand'), part = el('section'), speed = el('speed');
@@ -394,6 +406,12 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     if (!errors.some(e=>e.i===run.index)) errors.push({i:run.index,kind,notes:run.current.notes});
   }
   function finish() {
+    if (helped) {
+      // Assisted playing is for listening and feel; it does not earn a score.
+      hint('จบเพลงแล้ว · โหมด Ln1 ไม่คิดคะแนน','ok'); render();
+      if (repeat) repeatTimer=setTimeout(()=>{if (active && inRoom() && repeat) reset()},1250);
+      return;
+    }
     const timed = finishedTimed = !!phase;
     const start = sections[sectionIndex()]?.start || 0;
     const wrong = errors[0];
@@ -517,7 +535,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   function reset() {
     cancelRepeat(); stopClock(); stopDemo();
     run = new Practice(lesson.steps);
-    errors=[]; attempts=[];
+    errors=[]; attempts=[]; helped=false;
     finishedTimed=false;
     // Fit even the widest two-hand interval in the mobile detail keyboard.
     const span = Math.max(1,...lesson.steps.map(s=>step(s.notes.at(-1))-step(s.notes[0])+1));
@@ -582,10 +600,11 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     speed.value=previous.bpm || next.bpm;
     speed.oninput();
     setupParts(previous.section);
+    control.warm();
     const preset=await control.lesson(id);
     if (request===loadTicket && preset) {
       if (previous.bpm) {speed.value=previous.bpm;speed.oninput()}
-      hint('พรีเซ็ต “'+preset.name+'” พร้อม'+(preset.hand.length?' · บนเครื่อง: '+preset.hand[0]:''),'ok');
+      hint('พรีเซ็ต “'+preset.name+'” พร้อม','ok');
     }
   }
   el('home').onclick=()=>{suspend(link.receiving);studio.show()};
@@ -619,7 +638,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     }
     const item = target(), beatMs = 60000/Number(el('speed').value);
     render();
-    demo.stops = item.notes.map(n=>control.speak(n) || sound(n));
+    demo.stops = item.notes.map(n=>control.speak(n) || control.key(n,88,false) || sound(n));
     demo.release = setTimeout(()=>{
       demo.stops.forEach(stop=>stop());
       demo.stops = [];
@@ -756,13 +775,24 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     }
   }
   const control=initControl({
-    access:()=>access, inputName:()=>input?.name || (input ? 'MIDI' : ''), getCtx, unlockAudio, sound,
+    access:()=>access, inputName:()=>input?.name || (input ? 'MIDI' : ''), getCtx, unlockAudio, sound, keepAwake,
     connect:()=>connect(false), reconnect:()=>{disconnect();connect(false)},
     linkState:()=>link.receiving ? 'receive' : link.sending ? 'send' : '',
     lesson:()=>({id:source.id,title:source.title}),
     setSpeed:v=>{if(!phase && !demo){speed.value=v;speed.oninput()}},
-    onOpen:()=>{if(phase)reset();stopDemo();cancelRepeat();clearKeys()}, onClose:()=>{clearKeys();render()}
+    appKeys:()=>el('monitor').checked,
+    setAppKeys:v=>{el('monitor').checked=v;try{localStorage.setItem('gp:piano-app-keys',v?'on':'off')}catch{}},
+    teach:v=>{teach=v}, light:v=>el('room').classList.toggle('no-light',!v),
+    onActivity:on=>{el('control').textContent=on?'♪ แผงควบคุม':'แผงควบคุม'},
+    onOpen:()=>{if(phase)reset();stopDemo();cancelRepeat();clearKeys()},
+    onClose:mode=>{
+      clearKeys(); render();
+      if (!active || !inRoom() || document.hidden || free() || !mode) return;
+      if (mode===3) startClock(); else {reset();hint(mode===1?'Ln1 · กดคีย์ไหนก็ได้ เพลงจะเดินเอง':'Ln2 · กดคีย์สีทองให้ถูกเพื่อไปต่อ')}
+    }
   });
+  try {el('monitor').checked=localStorage.getItem('gp:piano-app-keys')==='on'} catch {}
+  el('room').classList.toggle('no-light',!control.light());
   el('control').onclick=()=>control.show();
   let ports=[], pinned=false, scanning=false, scanTimer, portGeneration=0;
   const probes=new Map();
@@ -874,7 +904,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     pinned=!!selection;
     choose(selection);
   };
-  el('monitor').onchange = () => { clearKeys(); if (el('monitor').checked) unlockAudio(); };
+  el('monitor').onchange = () => { clearKeys(); try{localStorage.setItem('gp:piano-app-keys',el('monitor').checked?'on':'off')}catch{} if (el('monitor').checked) unlockAudio(); };
   function disconnect() {
     ++ticket;
     control.release();

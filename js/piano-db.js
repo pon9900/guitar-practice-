@@ -24,6 +24,16 @@ export function category(type,index,name) {
   if (index>=50) return 'Czerny 599';
   return ['Chopin','Beethoven','Mozart','Bach','Schu','Richard','Debussy|Dubessy'].find(k=>RegExp('^('+k+')').test(name))?.split('|')[0].replace('Schu','Schubert/Schumann') || 'อื่น ๆ';
 }
+// Closest General MIDI program for the instrument's own tones above T127.
+const nearest = {'Yong Gin':15,Zheng:107,'Zhong Ruan':105,'Pi Pa':105,'Big Souna':111,Souna:111,Suona:111,'Er Hu':110,'Yue Hu':110,'Di Zi':73,'Bong Di':72,'Qu Di':73,
+  Kawala:77,Didgeridoo:58,'Soft Guitar':24,'Twin Bones':57,'Jazz Organ':17,Woodblock:115,'Soft Santur':15,Koto:107,Castanets:115,'Viola Attack':41,'Bright String':48,
+  'Tenor Sax':66,'Wind Organ':20,'Tron Flute':73,Bodhran:116,Shamisen:106,'Indian Flute':75,'Electric Vipraphone':11,'Mute Barafon':12,'Dual Horns':60,Xylophone:13,
+  'Church Bells':14,Tsugaru:106,Nay:77,'Guitar Pinch':31,'Grow Guitar':29,'Synth Harpsi.':6,'Soft Sax':65,'English Horn':69,'Hard Vibe':11,'Reed Horn':60,'Bari & Tenor':67,
+  'Attack Clav.':7,Marimba:12,'Slow Violin':40,'Organ Flute':74,Dulcimer:15,'Tubular Bells':14,Kalimba:108,Crystal:98,Clavi:7,Barafon:12,'Oct Harp':46,'Attack Barafon':12,
+  'Soft Accord':21,'Electoric Giutar (Clean)':27,'Chorus Guitar.':27,'Hard Barsoon':70,'Jungle Bass':38,'Steel Bell':114,'Soft Clav.':7,'Bag Pipe':109,'Reed Organ':20,'Attack Harp':46,Shanai:111};
+export const programOf = (index,name='') => index<128 ? index : nearest[name.replace(/ \d+$/,'')] ?? 0;
+// Demo pieces the app can play itself, from public scores.
+export const demos = new Set([1,2,3,5,7,8,9,10,13,15,16,17,18,20,21,22,23,24,25,26,27,28,36,38,42,44,45,48,49]);
 const prefix = {tone:'T',rhythm:'R',song:'S'};
 const fixes = [[/giutar/i,'guitar'],[/electoric/i,'electric'],[/vipraphone/i,'vibraphone'],[/barsoon/i,'bassoon'],[/barafon/i,'balafon'],
   [/clav\.?/i,'clavinet'],[/harpsi\./i,'harpsichord'],[/shfl/i,'shuffle'],[/bld/i,'ballad'],[/cntry/i,'country'],[/dubessy/i,'debussy'],[/noctume/i,'nocturne'],[/aeabesque/i,'arabesque']];
@@ -44,19 +54,10 @@ export function search(items,{type='',cat='',query='',only}={}) {
 export const categories = (items,type) => [...new Set(items.filter(x=>x.type===type).map(x=>x.cat))];
 let pending;
 export function loadCatalogue() {
-  return pending ||= fetch('data/kawes-888.json?v=16').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(catalogue)
+  return pending ||= fetch('data/kawes-888.json?v=17').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(catalogue)
     .catch(e=>{pending=null;throw e});
 }
 export const panelSteps = x => x.type==='tone' ? 'กด TONE แล้วใช้ CHOOSE +/− จนจอขึ้น '+x.id :
   x.type==='rhythm' ? 'กด RHYTHM แล้วใช้ CHOOSE +/− จนจอขึ้น '+x.id+' แล้วกด START/STOP' :
   'กด DEMO แล้วใช้ CHOOSE +/− จนจอขึ้น '+x.id;
-// Panel buttons and menu, manual pages 1-3.
 export const panelButtons = ['Volume +','Volume −','TONE','START/STOP','DEMO','RHYTHM','FILL-IN/SYNC','CHORD','RECORD','PLAY','Metronome','CHOOSE +','CHOOSE −','MENU'];
-export const panelGuide = [
-  ['แรงกด (tou)','กด MENU 1 ครั้ง แล้ว + เปิด / − ปิด'],['แบ่งคีย์บอร์ดสองฝั่ง (SPL)','กด MENU 2 ครั้ง แล้ว + / −'],
-  ['เสียงซ้อนสองเสียง (dUL)','กด MENU 3 ครั้ง แล้ว + / −'],['ความดังจังหวะ (ACC)','กด MENU 4 ครั้ง · ปรับได้ 0–16'],
-  ['เลื่อนคีย์ (trS)','กด MENU 5 ครั้ง · ปรับได้ −12 ถึง +12'],['ความเร็ว (tPo)','กด MENU 6 ครั้ง · ปรับได้ 30–300'],
-  ['โหมดสอนในเครื่อง (tEA)','กด MENU 7 ครั้ง · OFF / Ln1 / Ln2 / Ln3'],['ไฟคีย์','กด MENU 8 ครั้ง · เฉพาะรุ่นที่มีไฟ'],
-  ['คอร์ดอัตโนมัติ','เปิดจังหวะ กด CHORD แล้วจับคอร์ดช่วง A1–F♯4 (ชื่อคีย์ตามคู่มือ)'],['จังหวะเริ่มเมื่อกดคีย์','กดค้าง FILL-IN/SYNC'],
-  ['เมโทรนอม','กด Metronome ซ้ำเพื่อเลือก 1/4–7/4'],['อัดในเครื่อง','กด RECORD · เก็บได้ 176 โน้ต อัดใหม่ทับของเดิม']
-];

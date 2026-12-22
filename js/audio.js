@@ -1,5 +1,5 @@
 // audio.js — shared AudioContext, plucked-string synth, metronome click, microphone analysis
-import { midiToFreq } from './music.js?v=16';
+import { midiToFreq } from './music.js?v=17';
 
 let ctx = null, master = null;
 const cache = new Map();
@@ -188,7 +188,7 @@ export class Mic {
     const c = getCtx(), generation = this.generation, source = this.src;
     this.recPending = true;
     try {
-      if (this.wlCtx !== c) { await c.audioWorklet.addModule('js/rec-worklet.js?v=16'); this.wlCtx = c; }
+      if (this.wlCtx !== c) { await c.audioWorklet.addModule('js/rec-worklet.js?v=17'); this.wlCtx = c; }
       if (!this.on || generation !== this.generation || source !== this.src) throw new Error('mic stopped');
     } finally { if (generation === this.generation) this.recPending = false; }
     const node = new AudioWorkletNode(c, 'gp-rec'), z = c.createGain(); z.gain.value = 0;

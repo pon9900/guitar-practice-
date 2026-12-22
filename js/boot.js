@@ -9,7 +9,7 @@
       return Promise.all(all.filter(function (r) { return location.href.indexOf(r.scope) === 0; }).map(function (r) { return r.unregister(); }));
     }));
     if (window.caches) jobs.push(caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k.indexOf('gp-') === 0; }).map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.filter(function (k) { return k.indexOf('gp-') === 0 && k !== 'gp-sounds-1'; }).map(function (k) { return caches.delete(k); }));
     }));
     var urls = performance.getEntriesByType('resource').map(function (r) { return r.name; }).filter(function (u) { return mark(u) && /\.(js|css)(\?|$)/.test(u); });
     jobs.push(Promise.all(jobs.slice()).catch(function () {}).then(function () {

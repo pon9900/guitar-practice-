@@ -1,11 +1,11 @@
 // Guitar and piano practice room
-import { initPiano } from './piano.js?v=16';
-import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js?v=16';
-import { getCtx, unlockAudio, pluck, click, practiceClick, restoreDuplexAudio, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js?v=16';
-import * as PR from './progress.js?v=16';
-import { makeBeatClock, drainBeatClock } from './beat-clock.js?v=16';
-import { chordModel, chordIndex, chordDisplayBeat } from './chord-coach.js?v=16';
-import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js?v=16';
+import { initPiano } from './piano.js?v=17';
+import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js?v=17';
+import { getCtx, unlockAudio, pluck, click, practiceClick, restoreDuplexAudio, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js?v=17';
+import * as PR from './progress.js?v=17';
+import { makeBeatClock, drainBeatClock } from './beat-clock.js?v=17';
+import { chordModel, chordIndex, chordDisplayBeat } from './chord-coach.js?v=17';
+import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js?v=17';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));

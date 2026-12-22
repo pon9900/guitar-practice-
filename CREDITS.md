@@ -146,3 +146,9 @@
 | Adelita | Francisco Tárrega | ค.ศ. 1902 | Mutopia Project — Stewart Holmes (CC BY-SA) |
 
 แบบฝึกหัดสเกล เพนทาโทนิก คอร์ด และอาร์เปจจิโอ สร้างขึ้นใหม่สำหรับแอปนี้
+
+## เสียงเครื่องดนตรีและเพลงเดโมในแผงควบคุมเปียโน
+
+- เสียง 128 เครื่องดนตรีใน `sounds/`: FluidR3_GM โดย Frank Wen ผ่าน [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) สัญญาอนุญาต [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/us/) ปรับระดับเสียง ตัดช่วงเงียบ และบีบอัดใหม่ด้วย `tools/build-sounds.py`
+- ชุดกลอง: GeneralUser GS โดย S. Christian Collins (GeneralUser GS License v2.0)
+- เพลงใน `data/demo/`: แปลงจาก [Mutopia Project](https://www.mutopiaproject.org/) (CC0 หรือ CC BY-SA 4.0 ตามแต่ละเพลง) และ [MuseTrainer library](https://github.com/musetrainer/library) ที่ระบุเป็นสาธารณสมบัติ แต่ละไฟล์ระบุแหล่งไว้ใน `source` ไฟล์ที่มาจากต้นฉบับ CC BY-SA (S017, S023, S027, S028) เผยแพร่ต่อด้วยสัญญาเดียวกัน
