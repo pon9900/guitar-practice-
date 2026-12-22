@@ -54,7 +54,7 @@ export function search(items,{type='',cat='',query='',only}={}) {
 export const categories = (items,type) => [...new Set(items.filter(x=>x.type===type).map(x=>x.cat))];
 let pending;
 export function loadCatalogue() {
-  return pending ||= fetch('data/kawes-888.json?v=17').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(catalogue)
+  return pending ||= fetch('data/kawes-888.json?v=18').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(catalogue)
     .catch(e=>{pending=null;throw e});
 }
 export const panelSteps = x => x.type==='tone' ? 'กด TONE แล้วใช้ CHOOSE +/− จนจอขึ้น '+x.id :

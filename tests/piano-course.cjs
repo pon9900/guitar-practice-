@@ -49,3 +49,17 @@ for (const song of pieces) {
 }
 assert.equal(phrases(Array(25).fill({notes:[60],beats:1})).length,3);
 console.log('PASS: 20 course tasks, 12 arrangements, both hands, bar lengths, sections and timing windows');
+// Every song shared from the guitar side: each hand has playable steps.
+(async()=>{
+  const {score}=await import('../js/piano-core.js'), course=await import('../js/piano-course.js');
+  const list=require('../songs/index.json').filter(s=>['g','s','h'].includes(s.kind)&&s.file.endsWith('.json')); let two=0;
+  for (const e of list) {
+    const s=score(e.file,require('../songs/'+e.file)); if (s.onsets) two++;
+    for (const h of ['right','left','both']) {
+      const {steps}=course.forHand(s,h); assert(steps.length,e.file+h);
+      for (const x of steps) { assert(x.notes.length && x.beats>0 && x.notes.every(inRange)); assert.deepEqual(x.notes,[...x.notes].sort((a,b)=>a-b)); }
+      const p=course.phrases(steps); if (p.length) { assert.equal(p[0].start,0); assert.equal(p.at(-1).end,steps.length); }
+    }
+  }
+  console.log('PASS: '+list.length+' shared songs, '+two+' with separate hands');
+})().catch(e=>{console.error(e);process.exit(1)});

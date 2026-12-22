@@ -1,3 +1,4 @@
+import { handSteps } from './piano-core.js?v=18';
 // Simplified teaching arrangements. One bass attack on each bar's downbeat.
 // Lowercase letters are one octave above uppercase. '/' is an eighth note.
 const pitches = {B_:59,C:60,D:62,E:64,F:65,G:67,A:69,B:71,c:72,d:74,e:76,f:77,g:79};
@@ -61,6 +62,7 @@ export const pieces = [
 ];
 
 export function forHand(source,hand) {
+  if (source.onsets) return {...source,steps:handSteps(source,hand)};
   if (!source.steps[0]?.bass || hand === 'right') return source;
   const steps = hand === 'left'
     ? source.steps.filter(s=>s.bass).map(s=>({notes:[s.bass],beats:source.meter,bar:s.bar}))
@@ -77,8 +79,9 @@ export function phrases(steps) {
     const k = bars ? Math.floor((s.bar-1)/4) : Math.floor(i/12);
     (groups[k] ||= {start:i,end:i}).end=i+1;
   });
-  if (groups.length<2) return [];
-  return groups.map(({start,end},i)=>({ start,end,
+  const found = groups.filter(Boolean);
+  if (found.length<2) return [];
+  return found.map(({start,end},i)=>({ start,end,
     title:'ท่อน '+(i+1)+' · '+(bars ? 'ห้อง '+steps[start].bar+'–'+steps[end-1].bar : 'ขั้น '+(start+1)+'–'+end)
   }));
 }

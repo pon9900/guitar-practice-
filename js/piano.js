@@ -1,13 +1,13 @@
-import { inputList, inputRank, preferredInput } from './midi-inputs.js?v=17';
-import { pianoLink } from './piano-link.js?v=17';
-import { pieces, forHand, phrases, timeGrid } from './piano-course.js?v=17';
-import { initStudio } from './piano-studio.js?v=17';
-import { unlockAudio, getCtx, mic, practiceClick } from './audio.js?v=17';
-import { noteName, midiToFreq } from './music.js?v=17';
-import * as progress from './progress.js?v=17';
-import { initControl } from './piano-control.js?v=17';
-import { analyze, keep, tipText } from './piano-tutor.js?v=17';
-import { lessons, Practice, melody, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js?v=17';
+import { inputList, inputRank, preferredInput } from './midi-inputs.js?v=18';
+import { pianoLink } from './piano-link.js?v=18';
+import { pieces, forHand, phrases, timeGrid } from './piano-course.js?v=18';
+import { initStudio } from './piano-studio.js?v=18';
+import { unlockAudio, getCtx, mic, practiceClick } from './audio.js?v=18';
+import { noteName, midiToFreq } from './music.js?v=18';
+import * as progress from './progress.js?v=18';
+import { initControl } from './piano-control.js?v=18';
+import { analyze, keep, tipText } from './piano-tutor.js?v=18';
+import { lessons, Practice, melody, score, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js?v=18';
 
 const names = notes => notes.map(n => noteName(n).replace('#','♯')).join(' · ');
 const describe = n => solfege[white(n) || white(n-1)] + (white(n) ? '' : '♯');
@@ -107,7 +107,11 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     library = entries;
     while (picker.children.length > 2) picker.lastChild.remove();
     group('เพลงไทย', entries.filter(e => e.category === 'thai'));
-    group('ทำนองคลาสสิก', entries.filter(e => e.category !== 'thai'));
+    group('ทำนองคลาสสิก', entries.filter(e => e.kind==='m' && e.category !== 'thai'));
+    group('เพลงซึ้ง', entries.filter(e => e.kind==='s'));
+    group('ย้อนยุค', entries.filter(e => e.kind==='h'));
+    group('เพลงกีตาร์คลาสสิก', entries.filter(e => e.kind==='g' || e.kind==='x'));
+    if (entries.some(e=>e.user)) group('เพลงที่นำเข้า', entries.filter(e => e.user));
     picker.value = lesson.id;
   }
   const target = () => demo ? lesson.steps[demo.index] : run.current;
@@ -167,6 +171,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     k.style.left = button.style.left;
     k.dataset.pitch = n;
     k.setAttribute('aria-hidden','true');
+    if (white(n)) k.textContent = white(n);
     miniKeys.set(n,k);
     overview.append(k);
     if (!white(n)) return;
@@ -222,7 +227,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       }
     }
     const display = free() ? notes : wanted;
-    el('lcd').textContent = chordName(display) || (display.length > 2 ? display.length+' KEY' : names(display)) || '88';
+    el('lcd').textContent = chordName(display) || (display.length > 2 ? display.length+' KEY' : names(display).replace(' · ',' ')) || '88';
     if (display.length === 1) {
       const n = display[0], i = whiteNotes.indexOf(n);
       el('position').textContent = i === -1 ? 'ระหว่าง '+noteName(n-1)+'–'+noteName(n+1) : 'คีย์ขาวที่ '+(i+1);
@@ -262,7 +267,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     el('mic').disabled = poly() || !!demo;
     el('demo').textContent = demo ? '■ หยุดฟัง' : '▶ ฟังตัวอย่าง';
     el('demo').disabled = !!unsub || askingMic;
-    el('notes').textContent = (hand.hidden ? '' : hand.value==='left' ? 'กดเบสที่ต้นห้อง · ' : hand.value==='both' ? 'กดเบสพร้อมทำนองที่ต้นห้อง · ' : 'เล่นทำนองมือขวา · ')+lesson.info + (poly() ? ' · ไมค์ใช้ได้เฉพาะโน้ตเดี่ยว' : '');
+    el('notes').textContent = (hand.hidden || source.onsets ? '' : hand.value==='left' ? 'กดเบสที่ต้นห้อง · ' : hand.value==='both' ? 'กดเบสพร้อมทำนองที่ต้นห้อง · ' : 'เล่นทำนองมือขวา · ')+lesson.info + (poly() ? ' · ไมค์ใช้ได้เฉพาะโน้ตเดี่ยว' : '');
     controls();
     el('credit').textContent = lesson.credit || '';
     drawGuide();
@@ -344,6 +349,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       whites++;
       k.innerHTML = '<span>'+degree+'</span><b>'+noteName(n)+'</b>';
     }
+    else k.innerHTML = '<span>'+white(n-1)+'<sup>♯</sup></span>';
     if (n===60) k.classList.add('middle');
     k.onpointerdown = e => {
       if (e.button !== 0 || demo) return;
@@ -547,7 +553,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     render();
     centerOn(lesson.steps[0]?.notes[0] || 60);
     if (lesson.id === 'five' || lesson.id === 'left') centerOn(lesson.steps[2].notes[0]);
-    follow(target()?.notes || []);
+    follow(target()?.notes || [], target()?.notes.length > 1);
     range();
   }
   function applyPart() {
@@ -577,7 +583,8 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       else el('error').textContent='กำลังเปิดเพลง…';
       try {
         const song=await library.find(e=>e.key===id).load();
-        next={...melody(id,song),title:song.title,meter:song.beats || 4};
+        const entry=library.find(e=>e.key===id), bar=(song.beats||4)*4/(song.beatType||4);
+        next={...(entry.kind==='m' ? melody(id,song) : score(id,song)),title:song.title||entry.title,meter:entry.kind!=='m' && Number.isInteger(bar) ? bar : song.beats || 4};
       } catch {
         if (request===loadTicket) {
           pending=false; picker.value=lesson.id;
@@ -595,7 +602,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     source=next;
     picker.value=id;
     repeat=false;
-    hand.hidden=!next.steps[0]?.bass;
+    hand.hidden=!next.steps[0]?.bass && !next.onsets;
     hand.value=!hand.hidden && ['left','both'].includes(previous.hand) ? previous.hand : 'right';
     speed.value=previous.bpm || next.bpm;
     speed.oninput();
@@ -793,7 +800,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   });
   try {el('monitor').checked=localStorage.getItem('gp:piano-app-keys')==='on'} catch {}
   el('room').classList.toggle('no-light',!control.light());
-  el('control').onclick=()=>control.show();
+  el('control').onclick=el('box').onclick=()=>control.show();
   let ports=[], pinned=false, scanning=false, scanTimer, portGeneration=0;
   const probes=new Map();
   const routeHint='ใน Web MIDI Connect ให้เปิด ⇆ → Connection Panel เลือกเปียโนเป็นขาเข้าเว็บ แล้วกดค้นหาใหม่';

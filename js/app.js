@@ -1,11 +1,11 @@
 // Guitar and piano practice room
-import { initPiano } from './piano.js?v=17';
-import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js?v=17';
-import { getCtx, unlockAudio, pluck, click, practiceClick, restoreDuplexAudio, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js?v=17';
-import * as PR from './progress.js?v=17';
-import { makeBeatClock, drainBeatClock } from './beat-clock.js?v=17';
-import { chordModel, chordIndex, chordDisplayBeat } from './chord-coach.js?v=17';
-import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js?v=17';
+import { initPiano } from './piano.js?v=18';
+import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js?v=18';
+import { getCtx, unlockAudio, pluck, click, practiceClick, restoreDuplexAudio, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js?v=18';
+import * as PR from './progress.js?v=18';
+import { makeBeatClock, drainBeatClock } from './beat-clock.js?v=18';
+import { chordModel, chordIndex, chordDisplayBeat } from './chord-coach.js?v=18';
+import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js?v=18';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -180,7 +180,14 @@ async function renderLibrary() {
   const all = builtin.map((s) => ({ key: 'b:' + s.file, title: s.title, composer: s.composer, level: s.level, kind: s.kind, category: s.category, tuning: s.tuning, year: s.year, y: s.y, era: s.era, desc: s.desc, json: /\.json$/.test(s.file), load: async () => { const r = await fetch('songs/' + s.file); if (!r.ok) throw new Error('load'); return /\.json$/.test(s.file) ? r.json() : r.text(); } }));
   [...userEntries, ...all].forEach((e) => { entries[e.key] = e; });
   $('#mine').innerHTML = userEntries.length ? `<p class="hint" style="margin:10px 2px 8px">เพลงที่นำเข้า</p>` + userEntries.map((e, i) => songCard(e, true, i)).join('') : '';
-  piano.setLibrary(all.filter(e => e.json && e.kind === 'm'));
+  // Every song here can also be practised on the piano. Guitar technique drills stay on this side.
+  const pianoSong = (e) => ({ ...e, id: e.key, load: async () => {
+    const raw = await e.load();
+    if (e.json) return raw;
+    const s = parseScore(raw, e.user && e.part != null ? { part: e.part } : {});
+    return { title: s.title || e.title, composer: s.composer || e.composer, bpm: s.bpm, beats: s.beats, beatType: s.beatType, measures: s.measures.map(m => [m.t, m.len]), notes: s.notes.flatMap(n => [n.t, n.dur, n.midi]) };
+  } });
+  piano.setLibrary([...all.filter(e => ['m', 's', 'h', 'g'].includes(e.kind) || /^b:0[34]-/.test(e.key)), ...userEntries].map(pianoSong));
   const be = all.filter((e) => !isEx(e));
   const counts = [0, 0, 0, 0, 0, 0]; be.forEach((e) => { if (e.kind !== 'h') counts[e.level] = (counts[e.level] || 0) + 1; });
   const nSad = be.filter((e) => e.kind === 's').length, nHist = be.filter((e) => e.kind === 'h').length;

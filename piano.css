@@ -32,7 +32,7 @@
 .p-nav button{min-height:44px;color:var(--gold);font-weight:600}
 #p-prev,#p-next{border-radius:12px;background:#ffffff09;font:30px/1 system-ui;width:48px}
 #p-range{min-width:85px;text-align:center;font-variant-numeric:tabular-nums}
-#p-viewport{border:4px solid #151110;border-top:6px solid #944431;border-radius:10px;overflow:auto hidden;scrollbar-width:thin;scrollbar-color:#7f6956 #191310;background:#151110;box-shadow:0 12px 22px #0004;overscroll-behavior-x:contain}
+#p-viewport{border:4px solid #151110;border-top:6px solid #0b0b0c;border-radius:10px;overflow:auto hidden;scrollbar-width:thin;scrollbar-color:#7f6956 #191310;background:#151110;box-shadow:0 12px 22px #0004;overscroll-behavior-x:contain}
 #p-keys{height:clamp(150px,25vh,240px);position:relative;width:calc(52 * clamp(34px,4.85vw,54px));touch-action:none}
 #p-keys button{position:absolute;top:0;padding:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-radius:0 0 5px 5px;touch-action:none}
 #p-keys .ivory{width:calc(100% / 52);height:100%;border:1px solid #241f1b;background:linear-gradient(#cec8be,#fffdf5 10%,#fdfaf2 88%,#ede5d9);color:#392e29;box-shadow:inset 0 -6px #c2b8aa,inset -2px 0 2px #0001;padding-bottom:12px}
@@ -94,12 +94,7 @@
 #p-position{text-align:center;font-variant-numeric:tabular-nums}
 #p-zoom{color:var(--gold);background:#3f3024;border:1px solid #705334;border-radius:10px;padding:0 12px;min-height:40px;font-size:14px;white-space:nowrap}
 #p-console{position:relative;background:linear-gradient(#444445,#29292b 16%,#151516 32%,#212123 98%,#111);border:1px solid #0d0c0e;border-radius:12px;padding:0 clamp(7px,1.3vw,20px) 3px;box-shadow:inset 0 2px 1px #ffffff24,inset 0 -3px 2px #0008,0 7px 12px #0004}
-.p-fascia{display:flex;align-items:center;justify-content:space-between;gap:2%;height:clamp(30px,4.8vw,54px)}
-.p-fascia i{height:58%;width:19%;background:radial-gradient(#0c0d0e 38%,transparent 44%) 0 0/4px 4px,#252526;border-radius:4px;box-shadow:inset 0 2px 3px #0005,0 1px #fff1}
-.p-knob{width:clamp(12px,1.5vw,21px);aspect-ratio:1;border-radius:100%;background:linear-gradient(90deg,transparent 45%,#ccc 46% 54%,transparent 55%) center top/100% 35% no-repeat,linear-gradient(135deg,#65656a,#151518);box-shadow:0 0 0 1px #111,0 2px 4px #000b;transform:rotate(37deg)}
-.p-leds{width:11%;height:clamp(5px,0.7vw,8px);background:repeating-linear-gradient(90deg,#101013 0 14%,transparent 14% 21%);border-top:1px solid #ffffff2b}
-#p-lcd{font:600 clamp(10px,1vw,14px)/1.5 ui-monospace,monospace;min-width:clamp(58px,9vw,110px);text-align:center;color:#adeaec;background:#0b2128;box-shadow:inset 0 0 4px #000,0 1px #fff3;border:1px solid #101113;border-radius:3px;text-shadow:0 0 5px #79f7fe88}
-#p-board{position:relative;border-top:3px solid #aa483e;box-shadow:0 0 0 2px #090707}
+#p-board{position:relative;border-top:2px solid #060606;box-shadow:0 0 0 2px #090707}
 #p-board #p-viewport{overflow:visible;border:0;border-radius:0;box-shadow:none}
 #p-board #p-keys,#p-map{width:100%;height:clamp(73px,13vw,168px);background:#1b1a1a}
 #p-map{position:relative;cursor:crosshair;height:clamp(53px,9vw,95px);touch-action:none}
@@ -227,3 +222,34 @@
 #link-dialog label{display:block;margin-top:14px}
 #link-dialog :is(section,#link-pair) .btn{width:100%}
 @media(max-width:355px){#v-piano #p-midi svg{display:none}}
+
+/* Modelled on the black 888-SG: a flat matte slab with the control box at the left of the keys. */
+#p-console{display:flex;gap:0;padding:0;overflow:hidden;border-radius:7px 7px 9px 9px;border:1px solid #060606;background:linear-gradient(#37383a 0,#232425 3px,#1b1c1d 20%,#141516 92%,#0a0a0b);box-shadow:inset 0 1px #ffffff2e,0 9px 14px #0007}
+.p-body{flex:1;min-width:0;padding-right:clamp(5px,1vw,14px)}
+.p-top{display:flex;justify-content:space-between;align-items:center;height:clamp(20px,3.4vw,42px);padding:0 4px;color:#8d9094}
+.p-top small{font:600 clamp(8px,.85vw,12px)/1 system-ui;letter-spacing:1.4px}
+#p-box{flex:none;width:clamp(48px,8.4vw,104px);display:flex;flex-direction:column;align-items:center;gap:clamp(5px,.8vw,10px);padding:clamp(6px,.9vw,12px) clamp(4px,.7vw,9px);border-right:1px solid #000;box-shadow:1px 0 #ffffff14;touch-action:manipulation}
+#p-box:active{background:#ffffff0d}
+#p-lcd{width:100%;min-width:0;font:700 clamp(10px,1.15vw,15px)/1.75 ui-monospace,Menlo,monospace;text-align:center;color:#d5ecff;background:linear-gradient(#1546b8,#0c2f86);border:1px solid #04102e;border-radius:3px;box-shadow:0 0 8px #2f74ff80,inset 0 1px 3px #0009;text-shadow:0 0 5px #9cc8ff;white-space:nowrap;overflow:hidden}
+#p-box span{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(3px,.5vw,7px) clamp(3px,.45vw,6px);width:100%;flex:1;align-content:space-between;max-height:112px}
+#p-box i{height:clamp(5px,.72vw,10px);border-radius:9px;background:linear-gradient(#5a5c5f,#303234);box-shadow:0 1px 1px #000,inset 0 1px #ffffff30}
+#p-keys .ebony span{font:700 11px/1 system-ui;color:#fff;opacity:.92;padding-bottom:12px}
+#p-keys .ebony sup{font-size:8px;line-height:0;vertical-align:4px}
+#p-keys .ebony:is(.wanted,.down,.wrong) span{color:#2a1608;opacity:1}
+#p-board #p-keys .ebony span{font-size:clamp(7px,.74vw,11px);padding-bottom:clamp(4px,.7vw,10px)}
+#p-board #p-keys .ebony sup{font-size:.7em;vertical-align:.4em}
+#p-map .ivory{display:flex;align-items:flex-end;justify-content:center;font:700 clamp(6.5px,1vw,11px)/1 system-ui;font-style:normal;color:#51433a;padding-bottom:4px}
+@media(max-width:760px){
+  #p-board #p-keys .ivory b{display:none}
+  #p-board #p-keys .ivory span{display:block;font-size:clamp(6.5px,1.6vw,11px)}
+  #p-board #p-keys .ebony span{font-size:0;padding:0}
+}
+
+#p-octaves span:first-child{transform:none}
+#p-octaves span:last-child{transform:translateX(-100%);left:100%!important}
+@media(max-width:560px){#p-octaves span:first-child{display:none}#p-lcd{font-size:9.5px;letter-spacing:-.3px}}
+
+/* Wide two-hand passages make narrow keys: keep every number, drop note names. */
+#p-detail #p-keys button{container-type:inline-size}
+@container (max-width:24px){#p-detail #p-keys .ivory b{display:none}#p-detail #p-keys .ivory span{font-size:14px}}
+@container (max-width:15px){#p-detail #p-keys .ebony span{font-size:9px}#p-detail #p-keys .ebony sup{font-size:6px}}

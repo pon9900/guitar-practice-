@@ -1,11 +1,11 @@
 // The 888-SG front panel, working inside the app: same keys, same ranges and
 // same menu as the manual. Standard MIDI is also sent when a piano is attached.
-import { hex, decode, isNoise, volumeMessage, identityRequest, toneMessages, selection, learnable, preferredOutput, midiFile, readMidiFile } from './midi-protocol.js?v=17';
-import { loadCatalogue, search, categories, panelSteps, panelButtons, programOf, demos } from './piano-db.js?v=17';
-import { band, arrangement, chord, readChord, voicing } from './piano-rhythm.js?v=17';
-import { play, load, setLevel, output as mix } from './piano-voice.js?v=17';
-import { practiceClick } from './audio.js?v=17';
-import { inputRank } from './midi-inputs.js?v=17';
+import { hex, decode, isNoise, volumeMessage, identityRequest, toneMessages, selection, learnable, preferredOutput, midiFile, readMidiFile } from './midi-protocol.js?v=18';
+import { loadCatalogue, search, categories, panelSteps, panelButtons, programOf, demos } from './piano-db.js?v=18';
+import { band, arrangement, chord, readChord, voicing } from './piano-rhythm.js?v=18';
+import { play, load, setLevel, output as mix } from './piano-voice.js?v=18';
+import { practiceClick } from './audio.js?v=18';
+import { inputRank } from './midi-inputs.js?v=18';
 
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read = (key,fallback) => { try { const v=JSON.parse(localStorage.getItem(key)); return v && typeof v==='object' && Array.isArray(v)===Array.isArray(fallback) ? v : fallback; } catch { return fallback; } };

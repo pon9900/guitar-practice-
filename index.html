@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ห้องซ้อม">
-<script src="js/boot.js?v=17"></script>
+<script src="js/boot.js?v=18"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -277,9 +277,9 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
 @media(min-width:650px){.chord-mode .live-practice{grid-template-columns:minmax(220px,.75fr) minmax(0,1.25fr);align-items:center}.chord-mode .chord-coach{grid-row:1/3}.chord-mode .live-tab-label{grid-column:2;align-self:end}.chord-mode .tabwrap{grid-column:2;height:240px;min-height:240px;align-self:start}}
 .tag.thai{background:#314a3d;color:#b5e7c9}
 </style>
-<link rel="stylesheet" href="piano.css?v=17">
-<link rel="stylesheet" href="control.css?v=17">
-<link rel="stylesheet" href="studio.css?v=17">
+<link rel="stylesheet" href="piano.css?v=18">
+<link rel="stylesheet" href="control.css?v=18">
+<link rel="stylesheet" href="studio.css?v=18">
 </head>
 <body>
 <div id="app">
@@ -437,11 +437,9 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
         <button id="p-zoom" aria-pressed="false" aria-controls="p-detail">ขยายคีย์</button>
       </div>
       <div id="p-console">
-        <div class="p-fascia" aria-hidden="true">
-          <i></i><div class="p-knob"></div><div class="p-leds"></div>
-          <b id="p-lcd"></b>
-          <div class="p-leds"></div><div class="p-knob"></div><i></i>
-        </div>
+        <button id="p-box" aria-label="เปิดแผงควบคุมเปียโน"><b id="p-lcd"></b><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
+        <div class="p-body">
+        <div class="p-top" aria-hidden="true"><small>88 KEYS</small><small>888-SG</small></div>
         <div id="p-board">
           <div id="p-map" hidden role="slider" tabindex="0" aria-label="เลือกช่วงคีย์ที่ต้องการขยาย" aria-valuemin="1" aria-valuemax="52" aria-valuenow="24">
             <div id="p-window"></div>
@@ -449,6 +447,7 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
           <div id="p-viewport"><div id="p-keys" role="group" aria-label="เปียโน 88 คีย์"></div></div>
         </div>
         <div id="p-octaves" aria-hidden="true"></div>
+        </div>
       </div>
       <div id="p-detail" hidden>
         <div class="p-row p-nav">
@@ -468,9 +467,9 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
       <details>
         <summary>วิธีต่อเปียโนและฝึกด้วยไมค์</summary>
         <p>เทียบตำแหน่งกับเปียโนจริงจากซ้ายไปขวา A0 ถึง C8 จุดอ้างอิงคือโดกลาง C4 กด “ขยายคีย์” แล้วแตะหรือลากบนแผง 88 คีย์เพื่อเลือกช่วงที่ต้องการเล่นด้านล่าง กด “เต็มแผงเท่านั้น” เพื่อเล่นบนแผงใหญ่โดยตรง</p>
-        <p>เปิดเปียโน ต่อพอร์ต USB MIDI หรือ USB TO HOST กับคอมด้วยสายส่งข้อมูล เปิดเว็บใน Chrome หรือ Edge กด “เชื่อม MIDI” แล้วอนุญาต เลือกชื่อเครื่องและลองกดโดกลาง (C4) ถ้าเปียโนมีเสียงอยู่แล้วให้ปิด “เสียงจากเว็บ” ไว้</p>
+        <p>เปิดเปียโน ต่อพอร์ต USB MIDI หรือ USB TO HOST กับคอมด้วยสายส่งข้อมูล เปิดเว็บใน Chrome หรือ Edge กด “เชื่อม MIDI” แล้วอนุญาต เลือกชื่อเครื่องและลองกดโดกลาง (C4) ถ้าเปียโนมีเสียงอยู่แล้วให้ปิด “เสียงจากแอป” ไว้</p>
         <p>ถ้าเครื่องมีแค่ช่องชาร์จหรือเบราว์เซอร์ไม่รองรับ MIDI ให้กด “ใช้ไมค์” วางใกล้ลำโพงเปียโน เล่นโน้ตเดี่ยวทีละตัวโดยเว้นเสียงก่อนกดซ้ำ งดเหยียบเพดัลขณะใช้ไมค์ เสียงประมวลผลในเครื่อง</p>
-        <p>แตะคีย์บนจอได้ทันที เลข 1–7 คือ โด เร มี ฟา ซอล ลา ที ตรงกับสติกเกอร์ แถบโน้ตแสดงระดับเสียงตามลำดับ ฟังจังหวะได้จากปุ่มตัวอย่าง โหมดปกติให้คะแนนจากขั้นที่กดถูกครั้งแรก กด “จับจังหวะ” เพื่อเริ่มนับนำแล้วเล่นตามเสียงเคาะ ใช้ MIDI หรือคีย์บนจอ คะแนนคิดจากขั้นที่ถูกทั้งโน้ตและเวลา ปรับ BPM ก่อนเริ่มได้ เลือก “วนซ้ำ” เพื่อซ้อมท่อนเดิมต่อเนื่อง</p>
+        <p>แตะคีย์บนจอได้ทันที เลข 1–7 คือ โด เร มี ฟา ซอล ลา ที ตรงกับสติกเกอร์ คีย์ดำใช้เลขของคีย์ขาวทางซ้ายตามด้วย ♯ แถบโน้ตแสดงระดับเสียงตามลำดับ ฟังจังหวะได้จากปุ่มตัวอย่าง โหมดปกติให้คะแนนจากขั้นที่กดถูกครั้งแรก กด “จับจังหวะ” เพื่อเริ่มนับนำแล้วเล่นตามเสียงเคาะ ใช้ MIDI หรือคีย์บนจอ คะแนนคิดจากขั้นที่ถูกทั้งโน้ตและเวลา ปรับ BPM ก่อนเริ่มได้ เลือก “วนซ้ำ” เพื่อซ้อมท่อนเดิมต่อเนื่อง</p>
       </details>
       <small id="p-credit"></small>
     </div>
@@ -595,6 +594,6 @@ nav.tabs{background:#211a17}nav.tabs button.on{background:#f1ca830b;box-shadow:i
 <div class="sheet" id="sheet"><div class="box" id="sheet-box"></div></div>
 <div class="toast" id="toast"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
-<script type="module" src="js/app.js?v=17"></script>
+<script type="module" src="js/app.js?v=18"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
-import { course, pieces } from './piano-course.js?v=17';
-import { lessons } from './piano-core.js?v=17';
-import * as progress from './progress.js?v=17';
-import { rounds, trend } from './piano-tutor.js?v=17';
+import { course, pieces } from './piano-course.js?v=18';
+import { lessons } from './piano-core.js?v=18';
+import * as progress from './progress.js?v=18';
+import { rounds, trend } from './piano-tutor.js?v=18';
 
 const $ = id => document.getElementById('p-'+id);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -22,7 +22,7 @@ const done = id => best(id) >= 80;
 const star = id => data.favorites.includes(id);
 const pad = n => String(n).padStart(2,'0');
 const favorite = id => `<button class="ps-star" data-star="${esc(id)}" aria-pressed="${star(id)}" aria-label="${star(id)?'เลิกบันทึก':'บันทึกเพลง'}">${star(id)?'♥':'♡'}</button>`;
-const types = ['ทั้งหมด','สองมือ','เพลงไทย','คลาสสิก','ที่ชอบ'];
+const types = ['ทั้งหมด','สองมือ','เพลงไทย','คลาสสิก','เพลงซึ้ง','ย้อนยุค','กีตาร์คลาสสิก','นำเข้า','ที่ชอบ'];
 
 export function initStudio(play) {
   let entries = [], tab = 'learn', filter = 'ทั้งหมด';
@@ -34,7 +34,7 @@ export function initStudio(play) {
   function row(id,i,library=false) {
     const item=byId(id), score=best(id);
     if (!item) return '';
-    const sub=library ? [item.composer,levels[item.level],item.steps?'แยกมือได้':'ทำนองเดี่ยว'].filter(Boolean).join(' · ')
+    const sub=library ? [item.composer,levels[item.level],item.steps||(item.kind && item.kind!=='m')||item.user?'แยกมือได้':'ทำนองเดี่ยว'].filter(Boolean).join(' · ')
       : item.steps?.[0]?.bass ? 'เพลงฝึก · แยกมือได้' : 'แบบฝึกหัด';
     return `<div class="ps-row">
       <button class="ps-open" data-start="${esc(id)}">
@@ -76,9 +76,10 @@ export function initStudio(play) {
     const query=$('search').value.trim().toLocaleLowerCase(), level=Number($('level').value);
     const songs=[...pieces,...entries].filter(s=>
       (!level || s.level===level) && (s.title+' '+s.composer).toLocaleLowerCase().includes(query) &&
-      (filter==='ทั้งหมด'|| (filter==='สองมือ' && s.steps) || (filter==='เพลงไทย' && s.category==='thai') ||
-       (filter==='คลาสสิก' && !s.steps && s.category!=='thai') || (filter==='ที่ชอบ' && star(s.id))));
-    $('filters').innerHTML=types.map(t=>`<button data-filter="${t}" aria-pressed="${t===filter}">${t}</button>`).join('');
+      (filter==='ทั้งหมด'|| (filter==='สองมือ' && (s.steps || (s.kind && s.kind!=='m'))) || (filter==='เพลงซึ้ง' && s.kind==='s') || (filter==='ย้อนยุค' && s.kind==='h') ||
+       (filter==='กีตาร์คลาสสิก' && (s.kind==='g'||s.kind==='x')) || (filter==='นำเข้า' && s.user) || (filter==='เพลงไทย' && s.category==='thai') ||
+       (filter==='คลาสสิก' && s.kind==='m' && s.category!=='thai') || (filter==='ที่ชอบ' && star(s.id))));
+    $('filters').innerHTML=types.filter(t=>t!=='นำเข้า'||entries.some(e=>e.user)).map(t=>`<button data-filter="${t}" aria-pressed="${t===filter}">${t}</button>`).join('');
     $('count').textContent=songs.length+' รายการ';
     $('list').innerHTML=songs.map((s,i)=>row(s.id,i,true)).join('') ||
       '<p class="ps-empty">ยังไม่มีเพลงในตัวเลือกนี้ <button data-clear>แสดงทั้งหมด</button></p>';
@@ -137,7 +138,7 @@ export function initStudio(play) {
   return {
     show, next, byId,
     setLibrary(list) {
-      entries=list.map(e=>({...e,id:e.key,level:Math.min(3,e.level)}));
+      entries=list.map(e=>({...e,id:e.key,level:Math.min(3,e.level||2)}));
       if (!hub.hidden) show(tab,false);
     },
     open(id) {

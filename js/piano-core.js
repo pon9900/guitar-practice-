@@ -38,6 +38,38 @@ export function melody(id, song) {
     credit: [source.original, source.site, source.maintainer, source.license].filter(Boolean).join(' · ') };
 }
 
+// Multi-voice songs from the guitar library. Notes that start together form
+// one step; lower notes go to the left hand and the rest to the right.
+export function score(id, song) {
+  const { notes, bpm, source } = song, stride = song.stride || 3, all = [];
+  for (let i = 0; i < notes.length; i += stride) if (inRange(notes[i+2]) && notes[i+1] > 0) all.push({t:notes[i],d:notes[i+1],n:notes[i+2]});
+  all.sort((a,b)=>a.t-b.t||a.n-b.n);
+  if (!all.length) throw Error('Empty song');
+  const onsets = [];
+  for (const x of all) {
+    const last = onsets.at(-1);
+    if (last && x.t-last.t < 0.03) { if (!last.notes.includes(x.n)) last.notes.push(x.n); last.duration = Math.max(last.duration,x.d); }
+    else onsets.push({t:x.t,notes:[x.n],duration:x.d});
+  }
+  const sorted = all.map(x=>x.n).sort((a,b)=>a-b), chords = onsets.some(o=>o.notes.length>1);
+  const split = Math.min(60,Math.max(50,sorted[Math.floor(sorted.length*0.4)]));
+  const bars = song.measures || [], end = Math.max(...all.map(x=>x.t+x.d));
+  onsets.forEach(o=>{
+    o.notes.sort((a,b)=>a-b);
+    o.left = chords ? o.notes.filter((n,i)=>n<split && !(o.notes.length>1 && i===o.notes.length-1)) : [];
+    o.right = o.notes.filter(n=>!o.left.includes(n));
+    if (bars.length) { const k = bars.findIndex(([t,len])=>o.t>=t-0.01 && o.t<t+len-0.01); o.bar = k<0 ? bars.length : k+1; }
+  });
+  const two = onsets.some(o=>o.left.length) && onsets.some(o=>o.right.length);
+  const base = {id, bpm:Math.min(160,Math.max(40,Math.round(bpm||80))), onsets:two?onsets:undefined, end,
+    info:(song.composer||'')+(two?' · แยกฝึกทีละมือหรือเล่นสองมือได้':''), credit:source ? [source.original,source.site,source.maintainer,source.license].filter(Boolean).join(' · ') : ''};
+  return {...base, steps:handSteps({onsets,end},two?'right':'both')};
+}
+export function handSteps({onsets,end}, hand) {
+  const mine = onsets.map(o=>({...o,notes:hand==='both'?o.notes:o[hand]})).filter(o=>o.notes.length);
+  return mine.map((o,i)=>({notes:o.notes,beats:Math.max(0.05,(mine[i+1]?.t ?? Math.max(end,o.t+0.25))-o.t),duration:o.duration,...(o.bar?{bar:o.bar}:{})}));
+}
+
 export function chordName(notes) {
   const pcs = [...new Set(notes.map(n => n % 12))];
   const shapes = { '0,4,7':'', '0,3,7':'m', '0,3,6':'dim', '0,4,7,10':'7', '0,3,7,10':'m7', '0,4,7,11':'maj7' };
