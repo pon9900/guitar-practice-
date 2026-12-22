@@ -1,13 +1,13 @@
-import { inputList, inputRank, preferredInput } from './midi-inputs.js';
-import { pianoLink } from './piano-link.js';
-import { pieces, forHand, phrases, timeGrid } from './piano-course.js';
-import { initStudio } from './piano-studio.js';
-import { unlockAudio, getCtx, mic, practiceClick } from './audio.js';
-import { noteName, midiToFreq } from './music.js';
-import * as progress from './progress.js';
-import { initControl } from './piano-control.js';
-import { analyze, keep, tipText } from './piano-tutor.js';
-import { lessons, Practice, melody, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js';
+import { inputList, inputRank, preferredInput } from './midi-inputs.js?v=16';
+import { pianoLink } from './piano-link.js?v=16';
+import { pieces, forHand, phrases, timeGrid } from './piano-course.js?v=16';
+import { initStudio } from './piano-studio.js?v=16';
+import { unlockAudio, getCtx, mic, practiceClick } from './audio.js?v=16';
+import { noteName, midiToFreq } from './music.js?v=16';
+import * as progress from './progress.js?v=16';
+import { initControl } from './piano-control.js?v=16';
+import { analyze, keep, tipText } from './piano-tutor.js?v=16';
+import { lessons, Practice, melody, white, step, solfege, pitchGate, midiEvent, chordName } from './piano-core.js?v=16';
 
 const names = notes => notes.map(n => noteName(n).replace('#','♯')).join(' · ');
 const describe = n => solfege[white(n) || white(n-1)] + (white(n) ? '' : '♯');
@@ -81,6 +81,11 @@ function guide(steps, index, width, chords) {
 
 export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   const el = id => document.getElementById('p-'+id);
+  // An older saved page may lack newer parts. Add them instead of failing.
+  const add = (id,tag,props,place) => { if (!el(id)) place(Object.assign(document.createElement(tag),{id:'p-'+id,...props})); };
+  add('control','button',{className:'btn',textContent:'ควบคุม'},n=>el('mic').before(n));
+  add('report','div',{className:'pt'},n=>el('advice').after(n));
+  if (!document.querySelector('link[href^="control.css"]')) document.head.append(Object.assign(document.createElement('link'),{rel:'stylesheet',href:'control.css'}));
   const picker = el('lesson'), viewport = el('viewport'), keyboard = el('keys');
   const keys = new Map(), held = new Map(), sustained = new Map(), pedals = new Set();
   let lesson = lessons[0], run = new Practice(lesson.steps), active = false;

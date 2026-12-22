@@ -1,10 +1,10 @@
 // Control center for the connected piano: tested commands, the manual's
 // catalogue, presets, a MIDI recorder and a protocol monitor.
-import { hex, decode, isNoise, volumeMessage, identityRequest, toneMessages, selection, learnable, preferredOutput, midiFile } from './midi-protocol.js';
-import { loadCatalogue, search, categories, panelSteps, panelButtons, panelGuide } from './piano-db.js';
-import { drummer, styleOf, styles } from './piano-rhythm.js';
-import { inputRank } from './midi-inputs.js';
-import { noteName, midiToFreq } from './music.js';
+import { hex, decode, isNoise, volumeMessage, identityRequest, toneMessages, selection, learnable, preferredOutput, midiFile } from './midi-protocol.js?v=16';
+import { loadCatalogue, search, categories, panelSteps, panelButtons, panelGuide } from './piano-db.js?v=16';
+import { drummer, styleOf, styles } from './piano-rhythm.js?v=16';
+import { inputRank } from './midi-inputs.js?v=16';
+import { noteName, midiToFreq } from './music.js?v=16';
 
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read = (key,fallback) => { try { const v=JSON.parse(localStorage.getItem(key)); return v && typeof v==='object' && Array.isArray(v)===Array.isArray(fallback) ? v : fallback; } catch { return fallback; } };

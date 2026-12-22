@@ -39,7 +39,13 @@ const assert=require('assert'), fs=require('fs'), path=require('path');
   assert(a.tips.every(x=>t.tipText[x])); assert.equal(t.trend([1,2],x=>x),null); assert.deepEqual(t.trend([90,90,90,60,60,60],x=>x),{now:90,before:60,n:3});
   // Every offline file must exist, or the whole update fails to install.
   const files=JSON.parse(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8').match(/const FILES = (\[.*?\]);/s)[1]);
-  for(const x of files) if(x!=='./') assert(fs.existsSync(path.join(__dirname,'..',x)),x);
-  for(const x of fs.readdirSync(path.join(__dirname,'../js'))) assert(files.includes('js/'+x),'not cached '+x);
+  for(const x of files) if(x!=='./') assert(fs.existsSync(path.join(__dirname,'..',x.split('?')[0])),x);
+  for(const x of fs.readdirSync(path.join(__dirname,'../js'))) assert(files.some(f=>f.split('?')[0]==='js/'+x),'not cached '+x);
+  // One release number everywhere.
+  const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'), v=read('sw.js').match(/RELEASE = '(\d+)'/)[1];
+  for(const f of ['index.html','sw.js',...fs.readdirSync(path.join(__dirname,'../js')).map(x=>'js/'+x)]) {
+    for(const [,n] of read(f).matchAll(/\?v=(\d+)/g)) assert.equal(n,v,f);
+    assert(!/from '\.\/[\w-]+\.js'/.test(read(f)),'unversioned import in '+f);
+  }
   console.log('PASS: MIDI commands, port identity, MIDI file, 2150 manual entries, rhythms, practice analysis and offline files');
 })().catch(e=>{console.error(e);process.exit(1)});

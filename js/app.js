@@ -1,11 +1,11 @@
 // Guitar and piano practice room
-import { initPiano } from './piano.js';
-import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js';
-import { getCtx, unlockAudio, pluck, click, practiceClick, restoreDuplexAudio, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js';
-import * as PR from './progress.js';
-import { makeBeatClock, drainBeatClock } from './beat-clock.js';
-import { chordModel, chordIndex, chordDisplayBeat } from './chord-coach.js';
-import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js';
+import { initPiano } from './piano.js?v=16';
+import { OPEN, DROP_D, noteName, readScoreFile, readScoreInfo, parseScore, onsetGroups, songFromJson } from './music.js?v=16';
+import { getCtx, unlockAudio, pluck, click, practiceClick, restoreDuplexAudio, mic, now as audioNow, audioRunning, heardNow, warmPluck, SENS } from './audio.js?v=16';
+import * as PR from './progress.js?v=16';
+import { makeBeatClock, drainBeatClock } from './beat-clock.js?v=16';
+import { chordModel, chordIndex, chordDisplayBeat } from './chord-coach.js?v=16';
+import { createTabLayout, confirmEvidence, isNewOnset } from './tab-layout.js?v=16';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1223,7 +1223,7 @@ function suspendPractice() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) suspendPractice(); else lastIdleDraw = -Infinity; });
 window.addEventListener('pagehide', suspendPractice);
 loadLibrary();
-if (['?update=09','?update=10','?update=11','?update=12','?update=13','?update=15'].includes(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+if (/^\?(update|fresh)=\d+$/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 if (location.hash === '#piano' || (!location.hash && LS.get('instrument') === 'piano')) show('piano');
 else if (location.hash === '#guitar') selectInstrument('guitar');
 window.addEventListener('hashchange', () => {
@@ -1237,6 +1237,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (hadController) toast('มีเวอร์ชันใหม่ รีเฟรชเมื่อซ้อมเสร็จเพื่ออัปเดต', 7000);
   });
 }
+
+// boot.js repairs the page if this line is never reached
+window.gpReady = true;
+window.dispatchEvent(new Event('gp-ready'));
 
 // hooks for automated tests
 if (['localhost', '127.0.0.1'].includes(location.hostname)) window.GP = { S, G, W, T, M, mic, PR, now: audioNow, waitGroups, confetti, suspend: () => getCtx().suspend(), flash, lat: () => Math.round((getCtx().currentTime - heardNow()) * 1000), ct: () => { const c = getCtx().currentTime, s = P.segs; let g = s[0]; for (const x of s) if (x.time0 <= c) g = x; return g.beat0 + (c - g.time0) * bps(); }, parseScore, openSong: (k) => openSong(entries[k]), entries: () => entries, importFile, startGame, openGame, show, setMode };
