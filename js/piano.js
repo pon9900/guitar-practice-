@@ -691,6 +691,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
   el('hub-disconnect').onclick=()=>link.close();
   el('send').onclick=()=>{if(input)link.open(true)};
   function handleMidi(data) {
+    hwLog('RX',data);
     const msg = midiEvent(data);
     if (!msg) return;
     const {channel, note, velocity} = msg, id = 'm'+channel+':'+note;
@@ -717,6 +718,41 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
       }
     }
   }
+  // Hardware diagnostics: explicit output selection, no arbitrary SysEx writes.
+  const hw=document.createElement('details');
+  hw.className='card';
+  hw.innerHTML='<summary>ควบคุมเปียโน / MIDI Diagnostics</summary><p class="hint">เลือกพอร์ตขาออกจริงใน Connection Panel ก่อนส่งคำสั่ง ผลขึ้นกับรุ่นเปียโน</p><label><input type="checkbox" id="hw-sysex"> ขอสิทธิ์ SysEx (เชื่อม MIDI ใหม่)</label><div class="opt"><label for="hw-out">MIDI Output</label><select id="hw-out"></select></div><div class="opt"><label for="hw-tone">Tone (GM 0–127)</label><select id="hw-tone"></select></div><div class="opt"><label for="hw-volume">Volume CC7</label><input id="hw-volume" type="range" min="0" max="127" value="80"></div><div class="row"><button class="btn" id="hw-apply">ส่ง Tone / Volume</button><button class="btn" id="hw-id">อ่าน Identity</button><button class="btn" id="hw-clear">ล้าง log</button></div><p id="hw-status" role="status"></p><pre id="hw-log" style="max-height:160px;overflow:auto;white-space:pre-wrap;font-size:12px"></pre>';
+  el('devices').after(hw);
+  const h=id=>hw.querySelector('#hw-'+id);
+  const names=['Acoustic Grand Piano','Bright Piano','Electric Grand','Honky-tonk','Rhodes','Chorused Piano','Harpsichord','Clavinet'];
+  for(let i=0;i<128;i++) h('tone').add(new Option('T'+String(i).padStart(3,'0')+' '+(names[i]||'GM '+i),String(i)));
+  let outputs=[];
+  function hwLog(direction,bytes){
+    if(!hw.open)return;
+    const line=direction+' '+Array.from(bytes,b=>Number(b).toString(16).padStart(2,'0').toUpperCase()).join(' ');
+    h('log').textContent=(line+'\n'+h('log').textContent).split('\n').slice(0,60).join('\n');
+  }
+  function hwRefresh(){
+    const old=h('out').value;
+    outputs=access?.outputs?.values ? Array.from(access.outputs.values()).filter(p=>p.state!=='disconnected'):[];
+    h('out').replaceChildren(new Option('เลือกพอร์ตขาออก',''),...outputs.map((p,i)=>new Option(p.name||'Output '+i,String(i))));
+    if(old!=='' && Number(old)<outputs.length) h('out').value=old;
+    h('status').textContent=outputs.length+' output · SysEx '+(access?.sysexEnabled?'ON':'OFF');
+  }
+  async function hwSend(messages){
+    const p=h('out').value===''?null:outputs[Number(h('out').value)];
+    if(!access||!p||p.state==='disconnected')return h('status').textContent='กรุณาเชื่อม MIDI และเลือกพอร์ตขาออก';
+    const current=access;
+    try{
+      await p.open?.();
+      if(access!==current)return;
+      for(const bytes of messages){p.send(bytes);hwLog('TX',bytes)}
+      h('status').textContent='ส่งคำสั่งแล้ว · ยังไม่ยืนยันว่าเปียโนรองรับ';
+    }catch(e){h('status').textContent='ส่งไม่ได้: '+e.message}
+  }
+  h('apply').onclick=()=>hwSend([[0xC0,Number(h('tone').value)],[0xB0,7,Number(h('volume').value)]]);
+  h('id').onclick=()=>{if(!access?.sysexEnabled)return h('status').textContent='เปิด SysEx แล้วเชื่อม MIDI ใหม่';hwSend([[0xF0,0x7E,0x7F,0x06,0x01,0xF7]])};
+  h('clear').onclick=()=>{h('log').textContent=''};
   let ports=[], pinned=false, scanning=false, scanTimer, portGeneration=0;
   const probes=new Map();
   const routeHint='ใน Web MIDI Connect ให้เปิด ⇆ → Connection Panel เลือกเปียโนเป็นขาเข้าเว็บ แล้วกดค้นหาใหม่';
@@ -833,6 +869,7 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     ports=[]; pinned=false;
     if (access) access.onstatechange = null;
     access = null; waiting = false;
+    hwRefresh();
     detach();
     el('devices').hidden = true;
     el('midi').querySelector('span').textContent = 'เชื่อม MIDI';
@@ -861,15 +898,17 @@ export function initPiano({beginMic, cancelMicStart, keepAwake}) {
     const label = el('midi').querySelector('span');
     label.textContent = 'ยกเลิก';
     try {
-      const granted = await navigator.requestMIDIAccess({sysex:false});
+      const granted = await navigator.requestMIDIAccess({sysex:h('sysex').checked});
       if (!active || request!==ticket || document.hidden) return;
       access = granted;
       waiting = false;
       label.textContent = 'ตัด MIDI';
       el('midi').setAttribute('aria-pressed','true');
       access.onstatechange = e => {
+        hwRefresh();
         if (e?.port?.type!=='output') refreshPorts(false,true);
       };
+      hwRefresh();
       refreshPorts(search);
     } catch (err) {
       if (request!==ticket) return;
